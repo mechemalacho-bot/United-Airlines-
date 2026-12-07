@@ -146,6 +146,36 @@ button.success { background:#087a4b; }
 .site-footer p { color:#c6d7ed; font-size:14px; }
 .copyright { margin-top:16px; font-size:12px !important; }
 
+.fare-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:14px;
+}
+.fare-item {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:9px;
+  padding:14px;
+}
+.fare-item strong {
+  display:block;
+  color:var(--navy);
+  font-size:13px;
+}
+.fare-item span {
+  display:block;
+  color:var(--blue);
+  font-size:19px;
+  font-weight:800;
+  margin-top:4px;
+}
+.estimate-total {
+  font-size:30px;
+  color:var(--blue);
+  font-weight:800;
+  margin-top:5px;
+}
 .receipt-preview {
   display:block;
   max-width:100%;
@@ -198,6 +228,7 @@ button.success { background:#087a4b; }
 
 @media(max-width:650px) {
   .grid { grid-template-columns:1fr; }
+  .fare-grid { grid-template-columns:1fr; }
   .panel { padding:19px; }
   .hero { padding-top:45px; }
   header { align-items:flex-start; flex-direction:column; }
@@ -223,6 +254,41 @@ button.success { background:#087a4b; }
 <section class="panel">
   <h2>Request a flight booking</h2>
   <p class="intro">Enter your travel details and contact information. Our team will review your request and confirm the available fare.</p>
+
+  <div class="payment-box">
+    <h3>Our cabin prices</h3>
+    <p class="intro">Advertised prices per passenger, for all destinations.</p>
+
+    <div class="fare-grid">
+      <div class="fare-item">
+        <strong>Economy</strong>
+        <span>$2,640.76</span>
+      </div>
+      <div class="fare-item">
+        <strong>Premium Economy</strong>
+        <span>$2,970.00</span>
+      </div>
+      <div class="fare-item">
+        <strong>Business</strong>
+        <span>$3,430.80</span>
+      </div>
+      <div class="fare-item">
+        <strong>First Class</strong>
+        <span>$4,360.00</span>
+      </div>
+    </div>
+
+    <p class="receipt-help">These are SkyNexa Air's advertised prices, not live supplier quotes. Availability and final booking details must be verified before payment.</p>
+  </div>
+
+  <div class="payment-box">
+    <h3>Your estimated booking total</h3>
+    <p>Selected cabin: <strong id="estimateCabin">Economy</strong></p>
+    <p>Price per passenger: <strong id="pricePerPassenger">$2,640.76 USD</strong></p>
+    <p>Number of passengers: <strong id="pricePassengerCount">1</strong></p>
+    <div class="estimate-total" id="estimatedTotal">$2,640.76 USD</div>
+    <p class="receipt-help">This estimate updates automatically when you change your cabin class or passenger count.</p>
+  </div>
 
   <form id="bookingForm">
     <div class="grid">
@@ -273,11 +339,11 @@ button.success { background:#087a4b; }
 
       <div>
         <label for="cabin">Cabin class</label>
-        <select id="cabin">
-          <option value="economy">Economy</option>
-          <option value="premium_economy">Premium Economy</option>
-          <option value="business">Business</option>
-          <option value="first">First Class</option>
+        <select id="cabin" required>
+          <option value="economy">Economy — $2,640.76</option>
+          <option value="premium_economy">Premium Economy — $2,970.00</option>
+          <option value="business">Business — $3,430.80</option>
+          <option value="first_class">First Class — $4,360.00</option>
         </select>
       </div>
 
@@ -315,7 +381,7 @@ button.success { background:#087a4b; }
   <div id="bookingMessage" class="message" role="status"></div>
 
   <div class="notice">
-    Submitting a request does not confirm a flight or issue a ticket. Fares and availability must be checked with the relevant supplier before payment. Do not make a transfer until SkyNexa Air has sent payment instructions for your booking.
+    Submitting a request does not confirm a flight or issue a ticket. Advertised prices are estimates and must be checked against supplier availability and final booking costs before payment. Do not make a transfer until SkyNexa Air has sent payment instructions for your booking.
   </div>
 </section>
 
@@ -395,6 +461,38 @@ const $ = id => document.getElementById(id);
 let currentAdminKey = sessionStorage.getItem("skynexaAdminKey") || "";
 let currentReceiptObjectUrl = null;
 
+// Advertised cabin prices per passenger in USD.
+// The backend independently calculates and validates booking totals.
+const CABIN_FARES_USD = {
+  economy: 2640.76,
+  premium_economy: 2970.00,
+  business: 3430.80,
+  first_class: 4360.00
+};
+
+function cabinName(value) {
+  const names = {
+    economy: "Economy",
+    premium_economy: "Premium Economy",
+    business: "Business",
+    first_class: "First Class"
+  };
+
+  return names[value] || "Economy";
+}
+
+function updateFareEstimate() {
+  const cabin = $("cabin").value;
+  const passengers = Number($("passengers").value) || 1;
+  const price = CABIN_FARES_USD[cabin] || CABIN_FARES_USD.economy;
+  const total = price * passengers;
+
+  $("estimateCabin").textContent = cabinName(cabin);
+  $("pricePerPassenger").textContent = money(price, "USD");
+  $("pricePassengerCount").textContent = passengers;
+  $("estimatedTotal").textContent = money(total, "USD");
+}
+
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&":"&amp;",
@@ -472,6 +570,13 @@ $("receiptModal").addEventListener("click", event => {
 });
 
 // --------------------------------------------------
+// LIVE CABIN PRICE CALCULATOR
+// --------------------------------------------------
+
+$("cabin").addEventListener("change", updateFareEstimate);
+$("passengers").addEventListener("change", updateFareEstimate);
+
+// --------------------------------------------------
 // CUSTOMER BOOKING REQUEST
 // --------------------------------------------------
 
@@ -526,17 +631,22 @@ $("bookingForm").addEventListener("submit", async event => {
     $("lookupReference").value = booking.reference;
     $("lookupEmail").value = payload.email;
 
-    const amountText = booking.totalAmount
-      ? money(booking.totalAmount, booking.currency)
-      : "Awaiting fare confirmation by our team";
+    const amountText = money(
+      booking.totalAmount,
+      booking.currency || "USD"
+    );
+
+    const selectedCabin = cabinName(payload.cabin);
 
     showMessage(
       "bookingMessage",
-      `${data.message}\n\nBooking reference: ${booking.reference}\nRoute: ${origin} → ${destination}\nPassengers: ${payload.passengers}\nEstimated amount: ${amountText}\n\nSave your booking reference. Use the booking status section below to request payment instructions.`,
+      `${data.message}\n\nBooking reference: ${booking.reference}\nRoute: ${origin} → ${destination}\nCabin: ${selectedCabin}\nPassengers: ${payload.passengers}\nEstimated amount: ${amountText}\n\nSave your booking reference. Use the booking status section below to request payment instructions.`,
       "good"
     );
 
     $("bookingForm").reset();
+    updateFareEstimate();
+
     $("customerPaymentSection").scrollIntoView({ behavior:"smooth" });
 
     await lookupBooking(booking.reference, payload.email);
@@ -592,7 +702,7 @@ function renderCustomerBooking(booking, reference, email) {
       <p><strong>Route:</strong> ${escapeHTML(itinerary.origin || "—")} → ${escapeHTML(itinerary.destination || "—")}</p>
       <p><strong>Departure:</strong> ${escapeHTML(itinerary.departureDate || "To be confirmed")}</p>
       <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
-      <p><strong>Cabin:</strong> ${escapeHTML(itinerary.cabin || "Economy")}</p>
+      <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
       <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
       <p><strong>Amount:</strong> ${money(booking.totalAmount, booking.currency)}</p>
       <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
@@ -901,7 +1011,7 @@ async function loadAdminBookings() {
       <p><strong>Route:</strong> ${escapeHTML(itinerary.origin || "—")} → ${escapeHTML(itinerary.destination || "—")}</p>
       <p><strong>Departure:</strong> ${escapeHTML(itinerary.departureDate || "—")}</p>
       <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
-      <p><strong>Cabin:</strong> ${escapeHTML(itinerary.cabin || "Economy")}</p>
+      <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
       <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
 
       <p><strong>Current amount:</strong> ${money(booking.totalAmount, booking.currency)}</p>
@@ -1100,6 +1210,9 @@ if (currentAdminKey) {
       sessionStorage.removeItem("skynexaAdminKey");
     });
 }
+
+// Set initial fare estimate.
+updateFareEstimate();
 
 // Set date restrictions.
 const today = new Date().toISOString().slice(0, 10);
