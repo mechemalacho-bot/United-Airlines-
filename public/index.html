@@ -5,8 +5,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#071b35">
-<meta name="description" content="Explore flight listings and submit travel booking requests with SkyNexa Air.">
-<title>SkyNexa Air | Flight Booking Requests</title>
+<meta name="description" content="Submit your travel itinerary and request flight booking assistance with SkyNexa Air.">
+<title>SkyNexa Air | Flight Booking</title>
 
 <style>
 :root {
@@ -16,7 +16,6 @@
   --text:#17263a;
   --muted:#68788d;
   --border:#dce5ef;
-  --white:#fff;
   --green:#087a4b;
   --red:#b42318;
 }
@@ -48,10 +47,10 @@ header span { color:#c6d7ed; font-size:13px; }
 .hero h1 {
   font-size:clamp(32px,6vw,53px);
   line-height:1.15;
-  max-width:700px;
+  max-width:720px;
   margin-bottom:16px;
 }
-.hero p { color:#d9e6f5; max-width:620px; }
+.hero p { color:#d9e6f5; max-width:650px; }
 main { max-width:1100px; margin:-38px auto 60px; padding:0 18px; }
 .panel {
   background:white;
@@ -60,8 +59,7 @@ main { max-width:1100px; margin:-38px auto 60px; padding:0 18px; }
   margin-bottom:25px;
   box-shadow:0 8px 30px rgba(7,27,53,.07);
 }
-h2 { color:var(--navy); margin-bottom:7px; }
-h3 { color:var(--navy); margin-bottom:8px; }
+h2,h3 { color:var(--navy); margin-bottom:8px; }
 .intro { color:var(--muted); margin-bottom:22px; font-size:14px; }
 .grid {
   display:grid;
@@ -78,7 +76,10 @@ input,select,textarea {
   background:white;
   color:var(--text);
 }
-input:focus,select:focus,textarea:focus { outline:2px solid #b9d4fa; border-color:var(--blue); }
+input:focus,select:focus,textarea:focus {
+  outline:2px solid #b9d4fa;
+  border-color:var(--blue);
+}
 .full { grid-column:1/-1; }
 button {
   border:0;
@@ -105,20 +106,26 @@ button.success { background:#087a4b; }
   color:#344c69;
   font-size:13px;
 }
-.message { margin-top:13px; font-size:14px; font-weight:700; white-space:pre-wrap; }
+.message {
+  margin-top:13px;
+  font-size:14px;
+  font-weight:700;
+  white-space:pre-wrap;
+}
 .message.error { color:var(--red); }
 .message.good { color:var(--green); }
-#results { display:grid; gap:15px; margin:25px 0; }
-.flight-card,.booking-card {
-  background:white;
-  border:1px solid var(--border);
-  border-radius:12px;
-  padding:20px;
-  margin-bottom:14px;
-}
-.flight-details { color:var(--muted); font-size:14px; margin:5px 0; }
-.flight-price { color:var(--blue); font-size:23px; font-weight:800; margin:10px 0; }
 .hidden { display:none !important; }
+.payment-box,.booking-card {
+  background:#f5f8fc;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:17px;
+  margin-top:15px;
+}
+.payment-box p,.booking-card p {
+  margin:5px 0;
+  overflow-wrap:anywhere;
+}
 .status-pill {
   display:inline-block;
   border-radius:30px;
@@ -129,14 +136,6 @@ button.success { background:#087a4b; }
   font-weight:700;
   margin:5px 5px 5px 0;
 }
-.payment-box {
-  background:#f5f8fc;
-  border:1px solid var(--border);
-  border-radius:10px;
-  padding:16px;
-  margin-top:15px;
-}
-.payment-box p { margin:5px 0; overflow-wrap:anywhere; }
 .admin-card { border-top:1px solid var(--border); padding-top:18px; margin-top:18px; }
 .site-footer {
   background:var(--navy);
@@ -158,39 +157,58 @@ button.success { background:#087a4b; }
 <body>
 <header>
   <div class="brand">SKYNEXA AIR</div>
-  <span>FLIGHT SEARCH & BOOKING REQUESTS</span>
+  <span>FLIGHT BOOKING & TRAVEL ASSISTANCE</span>
 </header>
 
 <section class="hero">
   <div class="hero-content">
-    <h1>Explore destinations. Plan your next journey.</h1>
-    <p>Discover available flight listings, review fares and submit a travel booking request.</p>
+    <h1>Your journey begins with a simple request.</h1>
+    <p>Share your travel plans with SkyNexa Air. Our team will review your itinerary, confirm available options and provide booking and payment instructions.</p>
   </div>
 </section>
 
 <main>
 
 <section class="panel">
-  <h2>Find your flight</h2>
-  <p class="intro">Search SkyNexa Air's currently published flight listings.</p>
+  <h2>Request a flight booking</h2>
+  <p class="intro">Enter your travel details and contact information. Our team will review your request and confirm the available fare.</p>
 
-  <form id="searchForm">
+  <form id="bookingForm">
     <div class="grid">
+
       <div>
         <label for="origin">Origin airport code</label>
         <input id="origin" maxlength="3" placeholder="e.g. IAH" required>
       </div>
+
       <div>
         <label for="destination">Destination airport code</label>
         <input id="destination" maxlength="3" placeholder="e.g. TLV" required>
       </div>
+
+      <div>
+        <label for="originCity">Origin city (optional)</label>
+        <input id="originCity" maxlength="100" placeholder="e.g. Houston">
+      </div>
+
+      <div>
+        <label for="destinationCity">Destination city (optional)</label>
+        <input id="destinationCity" maxlength="100" placeholder="e.g. Tel Aviv">
+      </div>
+
       <div>
         <label for="departureDate">Departure date</label>
         <input id="departureDate" type="date" required>
       </div>
+
       <div>
-        <label for="passengers">Passengers</label>
-        <select id="passengers">
+        <label for="returnDate">Return date (optional)</label>
+        <input id="returnDate" type="date">
+      </div>
+
+      <div>
+        <label for="passengers">Number of passengers</label>
+        <select id="passengers" required>
           <option value="1">1 passenger</option>
           <option value="2">2 passengers</option>
           <option value="3">3 passengers</option>
@@ -202,59 +220,58 @@ button.success { background:#087a4b; }
           <option value="9">9 passengers</option>
         </select>
       </div>
-      <div class="full">
-        <button id="searchButton" type="submit">Search Flights</button>
-      </div>
-    </div>
-  </form>
-  <div id="searchMessage" class="message" role="status"></div>
-  <div class="notice">
-    Listings are managed by SkyNexa Air and are not live verified airline inventory.
-    Availability and ticketing must be independently confirmed before payment.
-  </div>
-</section>
 
-<section id="results" aria-live="polite"></section>
-
-<section class="panel" id="bookingSection">
-  <h2>Submit a booking request</h2>
-  <p class="intro">Select a published listing above and enter your contact details.</p>
-
-  <div id="selectedFlightMessage" class="message"></div>
-
-  <form id="bookingForm">
-    <div class="grid">
       <div>
-        <label for="customerName">Full name</label>
-        <input id="customerName" required maxlength="120">
+        <label for="cabin">Cabin class</label>
+        <select id="cabin">
+          <option value="economy">Economy</option>
+          <option value="premium_economy">Premium Economy</option>
+          <option value="business">Business</option>
+          <option value="first">First Class</option>
+        </select>
       </div>
+
+      <div>
+        <label for="customerName">Passenger / contact full name</label>
+        <input id="customerName" maxlength="120" required>
+      </div>
+
       <div>
         <label for="email">Email address</label>
-        <input id="email" type="email" required maxlength="180">
+        <input id="email" type="email" maxlength="180" required>
       </div>
+
       <div>
         <label for="phone">Phone number</label>
-        <input id="phone" type="tel" required maxlength="50">
+        <input id="phone" type="tel" maxlength="50" required>
       </div>
-      <div>
-        <label for="bookingPassengers">Number of passengers</label>
-        <input id="bookingPassengers" type="number" min="1" max="9" value="1" required>
-      </div>
+
       <div class="full">
-        <label for="notes">Additional information</label>
-        <textarea id="notes" rows="3" maxlength="1500" placeholder="Optional travel information"></textarea>
+        <label for="passengerNames">Passenger names (optional)</label>
+        <textarea id="passengerNames" rows="3" placeholder="Enter passenger names as they appear on their travel documents. Separate names with commas."></textarea>
       </div>
+
       <div class="full">
-        <button id="bookingButton" type="submit">Submit Booking Request</button>
+        <label for="notes">Additional travel information (optional)</label>
+        <textarea id="notes" rows="3" maxlength="1500" placeholder="Special requests or other information about your journey"></textarea>
+      </div>
+
+      <div class="full">
+        <button type="submit" id="bookingButton">Submit Booking Request</button>
       </div>
     </div>
   </form>
+
   <div id="bookingMessage" class="message" role="status"></div>
+
+  <div class="notice">
+    Submitting a request does not confirm a flight or issue a ticket. Fares and availability must be checked with the relevant supplier before payment. Do not make a transfer until SkyNexa Air has sent payment instructions for your booking.
+  </div>
 </section>
 
 <section class="panel" id="customerPaymentSection">
   <h2>Booking and payment status</h2>
-  <p class="intro">Use your booking reference and email address to view payment instructions or submit your transfer reference.</p>
+  <p class="intro">Use your booking reference and email address to check your request, receive payment instructions or submit a transfer reference.</p>
 
   <form id="lookupForm">
     <div class="grid">
@@ -294,6 +311,7 @@ button.success { background:#087a4b; }
   </form>
 
   <div id="adminMessage" class="message" role="status"></div>
+
   <div id="adminDashboard" class="hidden">
     <div class="actions">
       <button type="button" id="refreshBookingsButton">Refresh Booking Requests</button>
@@ -305,27 +323,31 @@ button.success { background:#087a4b; }
 </main>
 
 <footer class="site-footer">
-  <h3>SKYNEXA AIR</h3>
-  <p>Making flight planning simpler. Explore travel options, compare fares, and submit booking requests with ease.</p>
+  <h3 style="color:white;">SKYNEXA AIR</h3>
+  <p>Professional flight booking assistance and travel coordination.</p>
   <p class="copyright">© 2026 SkyNexa Air. All rights reserved.</p>
 </footer>
 
 <script>
 const $ = id => document.getElementById(id);
 
-let selectedFlightId = "";
-let selectedFlight = null;
 let currentAdminKey = sessionStorage.getItem("skynexaAdminKey") || "";
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;"
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
   })[char]);
 }
 
 function money(amount, currency) {
   const value = Number(amount);
-  if (!Number.isFinite(value)) return "Price unavailable";
+
+  if (!Number.isFinite(value)) return "Awaiting fare confirmation";
+
   try {
     return new Intl.NumberFormat(undefined, {
       style:"currency",
@@ -355,96 +377,51 @@ async function api(url, options = {}, admin = false) {
   if (!response.ok) {
     throw new Error(data.error || data.message || "Request failed.");
   }
+
   return data;
 }
 
 // --------------------------------------------------
-// FLIGHT SEARCH: PUBLISHED SKY NEXA LISTINGS
-// --------------------------------------------------
-
-$("searchForm").addEventListener("submit", async event => {
-  event.preventDefault();
-
-  $("results").innerHTML = "";
-  showMessage("searchMessage", "Searching published flight listings...");
-
-  const button = $("searchButton");
-  button.disabled = true;
-
-  const origin = $("origin").value.trim().toUpperCase();
-  const destination = $("destination").value.trim().toUpperCase();
-  const date = $("departureDate").value;
-
-  try {
-    const data = await api("/api/flights");
-    const flights = (data.flights || []).filter(flight =>
-      String(flight.origin).toUpperCase() === origin &&
-      String(flight.destination).toUpperCase() === destination &&
-      String(flight.departureDate).slice(0, 10) === date
-    );
-
-    if (!flights.length) {
-      showMessage("searchMessage", "No matching published listings were found. Please try another route or date.");
-      return;
-    }
-
-    showMessage("searchMessage", `${flights.length} matching listing(s) found.`, "good");
-
-    flights.forEach(flight => {
-      const card = document.createElement("article");
-      card.className = "flight-card";
-
-      card.innerHTML = `
-        <h3>${escapeHTML(flight.airline)}</h3>
-        <p class="flight-details">Flight reference: ${escapeHTML(flight.flightNumber)}</p>
-        <p class="flight-details">${escapeHTML(flight.origin)} → ${escapeHTML(flight.destination)}</p>
-        <p class="flight-details">Departure: ${escapeHTML(flight.departureDate)} ${escapeHTML(flight.departureTime || "")}</p>
-        <p class="flight-details">Arrival: ${escapeHTML(flight.arrivalTime || "To be confirmed")}</p>
-        <div class="flight-price">${money(flight.price, flight.currency)}</div>
-        <p class="flight-details">Price shown per passenger.</p>
-        <button type="button">Request this flight</button>
-      `;
-
-      card.querySelector("button").addEventListener("click", () => {
-        selectedFlightId = flight.id;
-        selectedFlight = flight;
-        $("bookingPassengers").value = $("passengers").value;
-        $("selectedFlightMessage").textContent =
-          `Selected: ${flight.airline} ${flight.flightNumber} — ${flight.origin} to ${flight.destination}.`;
-        $("bookingSection").scrollIntoView({ behavior:"smooth" });
-      });
-
-      $("results").appendChild(card);
-    });
-  } catch (error) {
-    showMessage("searchMessage", error.message, "error");
-  } finally {
-    button.disabled = false;
-  }
-});
-
-// --------------------------------------------------
-// CREATE BOOKING
+// CUSTOMER BOOKING REQUEST
 // --------------------------------------------------
 
 $("bookingForm").addEventListener("submit", async event => {
   event.preventDefault();
 
-  if (!selectedFlightId) {
-    showMessage("bookingMessage", "Please search and select a published flight listing first.", "error");
+  const button = $("bookingButton");
+  button.disabled = true;
+
+  showMessage("bookingMessage", "Submitting your travel request...");
+
+  const origin = $("origin").value.trim().toUpperCase();
+  const destination = $("destination").value.trim().toUpperCase();
+  const departureDate = $("departureDate").value;
+  const returnDate = $("returnDate").value;
+
+  if (returnDate && returnDate < departureDate) {
+    showMessage("bookingMessage", "Return date cannot be earlier than departure date.", "error");
+    button.disabled = false;
     return;
   }
 
-  const button = $("bookingButton");
-  button.disabled = true;
-  showMessage("bookingMessage", "Submitting your booking request...");
+  const passengerNames = $("passengerNames").value
+    .split(",")
+    .map(name => name.trim())
+    .filter(Boolean);
 
   const payload = {
-    flightId:selectedFlightId,
+    origin,
+    destination,
+    originCity:$("originCity").value.trim(),
+    destinationCity:$("destinationCity").value.trim(),
+    departureDate,
+    returnDate,
+    passengers:Number($("passengers").value),
+    cabin:$("cabin").value,
     name:$("customerName").value.trim(),
     email:$("email").value.trim(),
     phone:$("phone").value.trim(),
-    passengers:Number($("bookingPassengers").value),
+    passengerDetails:passengerNames.map(name => ({ name })),
     notes:$("notes").value.trim()
   };
 
@@ -459,18 +436,19 @@ $("bookingForm").addEventListener("submit", async event => {
     $("lookupReference").value = booking.reference;
     $("lookupEmail").value = payload.email;
 
+    const amountText = booking.totalAmount
+      ? money(booking.totalAmount, booking.currency)
+      : "Awaiting fare confirmation by our team";
+
     showMessage(
       "bookingMessage",
-      `${data.message}\n\nBooking reference: ${booking.reference}\nEstimated listing total: ${money(booking.totalAmount, booking.currency)}\n\nNext, use the payment section below to request payment instructions.`,
+      `${data.message}\n\nBooking reference: ${booking.reference}\nRoute: ${origin} → ${destination}\nPassengers: ${payload.passengers}\nEstimated amount: ${amountText}\n\nSave your booking reference. Use the booking status section below to request payment instructions.`,
       "good"
     );
 
-    selectedFlightId = "";
-    selectedFlight = null;
-    $("selectedFlightMessage").textContent = "";
     $("bookingForm").reset();
-
     $("customerPaymentSection").scrollIntoView({ behavior:"smooth" });
+
     await lookupBooking(booking.reference, payload.email);
 
   } catch (error) {
@@ -495,6 +473,7 @@ async function lookupBooking(reference, email) {
 
     renderCustomerBooking(data.booking, reference, email);
     showMessage("customerPaymentMessage", "Booking record found.", "good");
+
   } catch (error) {
     showMessage("customerPaymentMessage", error.message, "error");
   }
@@ -502,23 +481,31 @@ async function lookupBooking(reference, email) {
 
 $("lookupForm").addEventListener("submit", async event => {
   event.preventDefault();
+
   await lookupBooking(
     $("lookupReference").value.trim().toUpperCase(),
     $("lookupEmail").value.trim()
   );
 });
 
+// --------------------------------------------------
+// CUSTOMER BOOKING DETAILS AND PAYMENT
+// --------------------------------------------------
+
 function renderCustomerBooking(booking, reference, email) {
   const details = booking.paymentDetails;
+  const itinerary = booking.itinerary || booking.flight || {};
 
   let html = `
     <div class="payment-box">
       <h3>Booking ${escapeHTML(booking.reference)}</h3>
-      <p><strong>Route:</strong> ${escapeHTML(booking.flight.origin)} → ${escapeHTML(booking.flight.destination)}</p>
-      <p><strong>Flight:</strong> ${escapeHTML(booking.flight.airline)} ${escapeHTML(booking.flight.flightNumber)}</p>
-      <p><strong>Passengers:</strong> ${booking.passengers}</p>
-      <p><strong>Estimated total:</strong> ${money(booking.totalAmount, booking.currency)}</p>
-      <p><strong>Booking status:</strong> ${escapeHTML(booking.status)}</p>
+      <p><strong>Route:</strong> ${escapeHTML(itinerary.origin || "—")} → ${escapeHTML(itinerary.destination || "—")}</p>
+      <p><strong>Departure:</strong> ${escapeHTML(itinerary.departureDate || "To be confirmed")}</p>
+      <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
+      <p><strong>Cabin:</strong> ${escapeHTML(itinerary.cabin || "Economy")}</p>
+      <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
+      <p><strong>Amount:</strong> ${money(booking.totalAmount, booking.currency)}</p>
+      <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
       <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
   `;
 
@@ -532,41 +519,54 @@ function renderCustomerBooking(booking, reference, email) {
         <p><strong>Amount to transfer:</strong> ${money(details.amount, details.currency)}</p>
         <p><strong>Instructions:</strong> ${escapeHTML(details.instructions || "Use your booking reference as the transfer narration where possible.")}</p>
       </div>
-      <form id="proofForm" class="payment-box">
-        <h3>Submit transfer reference</h3>
-        <p class="intro">Only submit this after making a transfer to the account details above.</p>
-        <label for="payerName">Name on sending account</label>
-        <input id="payerName" required maxlength="120">
-        <label for="transferReference">Bank transfer reference / transaction ID</label>
-        <input id="transferReference" required maxlength="150">
-        <button type="submit">Submit Payment Evidence</button>
-      </form>
     `;
+
+    if (booking.paymentStatus !== "paid") {
+      html += `
+        <form id="proofForm" class="payment-box">
+          <h3>Submit transfer reference</h3>
+          <p class="intro">Only submit this after you have made the transfer.</p>
+
+          <label for="payerName">Name on sending account</label>
+          <input id="payerName" required maxlength="120">
+
+          <label for="transferReference">Bank transfer reference / transaction ID</label>
+          <input id="transferReference" required maxlength="150">
+
+          <button type="submit">Submit Payment Evidence</button>
+        </form>
+      `;
+    }
   } else {
     html += `
       <div class="payment-box">
-        <h3>Request payment details</h3>
-        <p>Request the bank account details from our team. Please wait for the details before transferring money.</p>
+        <h3>Request payment instructions</h3>
+        <p>Our team will review your booking and send the confirmed amount and payment account details here.</p>
         <button type="button" id="requestPaymentButton">Request Payment Details</button>
       </div>
     `;
   }
 
   if (booking.paymentProof) {
-    html += `<p><strong>Transfer reference submitted:</strong> ${escapeHTML(booking.paymentProof.transferReference)}</p>`;
+    html += `
+      <p><strong>Transfer reference submitted:</strong> ${escapeHTML(booking.paymentProof.transferReference)}</p>
+      <p><strong>Evidence submitted:</strong> ${escapeHTML(booking.paymentProof.submittedAt)}</p>
+    `;
   }
 
   html += `
-      <p class="notice">A submitted transfer reference is not payment confirmation. SkyNexa Air must verify the funds in its bank account before marking payment as paid. Payment does not itself issue an airline ticket.</p>
+      <p class="notice">A submitted transfer reference is not payment confirmation. SkyNexa Air must verify that funds have actually arrived before marking payment as paid. Payment does not itself issue an airline ticket. Your ticket is only confirmed after the supplier booking succeeds and the ticket is issued.</p>
     </div>
   `;
 
   $("customerPaymentDetails").innerHTML = html;
 
   const requestButton = $("requestPaymentButton");
+
   if (requestButton) {
     requestButton.addEventListener("click", async () => {
       requestButton.disabled = true;
+
       try {
         const result = await api(
           `/api/bookings/${encodeURIComponent(reference)}/payment-request`,
@@ -589,6 +589,7 @@ function renderCustomerBooking(booking, reference, email) {
   }
 
   const proofForm = $("proofForm");
+
   if (proofForm) {
     proofForm.addEventListener("submit", async event => {
       event.preventDefault();
@@ -611,6 +612,7 @@ function renderCustomerBooking(booking, reference, email) {
 
         showMessage("customerPaymentMessage", result.message, "good");
         await lookupBooking(reference, email);
+
       } catch (error) {
         showMessage("customerPaymentMessage", error.message, "error");
         submit.disabled = false;
@@ -630,9 +632,11 @@ $("adminLoginForm").addEventListener("submit", async event => {
 
   try {
     await loadAdminBookings();
+
     sessionStorage.setItem("skynexaAdminKey", currentAdminKey);
     $("adminDashboard").classList.remove("hidden");
     showMessage("adminMessage", "Admin dashboard connected.", "good");
+
   } catch (error) {
     currentAdminKey = "";
     sessionStorage.removeItem("skynexaAdminKey");
@@ -653,12 +657,13 @@ $("adminLogoutButton").addEventListener("click", () => {
 $("refreshBookingsButton").addEventListener("click", loadAdminBookings);
 
 // --------------------------------------------------
-// ADMIN BOOKING MANAGEMENT
+// ADMIN: VIEW AND MANAGE BOOKING REQUESTS
 // --------------------------------------------------
 
 async function loadAdminBookings() {
   const data = await api("/api/admin/bookings", {}, true);
   const container = $("adminBookings");
+
   container.innerHTML = "";
 
   if (!data.bookings || !data.bookings.length) {
@@ -671,19 +676,30 @@ async function loadAdminBookings() {
     card.className = "booking-card";
 
     const proof = booking.paymentProof;
+    const itinerary = booking.itinerary || booking.flight || {};
 
     card.innerHTML = `
       <h3>${escapeHTML(booking.reference)}</h3>
-      <p><strong>Customer:</strong> ${escapeHTML(booking.customer.name)}</p>
-      <p><strong>Email:</strong> ${escapeHTML(booking.customer.email)}</p>
-      <p><strong>Phone:</strong> ${escapeHTML(booking.customer.phone)}</p>
-      <p><strong>Flight:</strong> ${escapeHTML(booking.flight.airline)} ${escapeHTML(booking.flight.flightNumber)}</p>
-      <p><strong>Route:</strong> ${escapeHTML(booking.flight.origin)} → ${escapeHTML(booking.flight.destination)}</p>
-      <p><strong>Passengers:</strong> ${booking.passengers}</p>
-      <p><strong>Total:</strong> ${money(booking.totalAmount, booking.currency)}</p>
-      <p><strong>Booking status:</strong> ${escapeHTML(booking.status)}</p>
+
+      <p><strong>Customer:</strong> ${escapeHTML(booking.customer?.name)}</p>
+      <p><strong>Email:</strong> ${escapeHTML(booking.customer?.email)}</p>
+      <p><strong>Phone:</strong> ${escapeHTML(booking.customer?.phone)}</p>
+
+      <p><strong>Route:</strong> ${escapeHTML(itinerary.origin || "—")} → ${escapeHTML(itinerary.destination || "—")}</p>
+      <p><strong>Departure:</strong> ${escapeHTML(itinerary.departureDate || "—")}</p>
+      <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
+      <p><strong>Cabin:</strong> ${escapeHTML(itinerary.cabin || "Economy")}</p>
+      <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
+
+      <p><strong>Current amount:</strong> ${money(booking.totalAmount, booking.currency)}</p>
+      <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
       <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
       <p><strong>Customer notes:</strong> ${escapeHTML(booking.notes || "None")}</p>
+
+      ${booking.passengerDetails?.length ? `
+        <p><strong>Passenger names:</strong> ${booking.passengerDetails.map(person => escapeHTML(person.name)).join(", ")}</p>
+      ` : ""}
+
       ${proof ? `
         <div class="payment-box">
           <h3>Payment evidence submitted</h3>
@@ -692,47 +708,82 @@ async function loadAdminBookings() {
           <p><strong>Submitted:</strong> ${escapeHTML(proof.submittedAt)}</p>
         </div>
       ` : ""}
+
       <div class="admin-card">
-        <h3>Send payment details</h3>
+        <h3>Confirm fare and send payment details</h3>
+
         <form class="sendDetailsForm">
+          <label>Confirmed amount</label>
+          <input name="amount" type="number" min="0.01" step="0.01" value="${booking.totalAmount ? escapeHTML(booking.totalAmount) : ""}" required>
+
+          <label>Currency</label>
+          <select name="currency" required>
+            ${["NGN","USD","GBP","EUR","CAD","AUD","ILS"].map(currency =>
+              `<option value="${currency}" ${booking.currency === currency ? "selected" : ""}>${currency}</option>`
+            ).join("")}
+          </select>
+
           <label>Bank name</label>
           <input name="bankName" required>
+
           <label>Account name</label>
           <input name="accountName" required>
+
           <label>Account number</label>
-          <input name="accountNumber" required inputmode="numeric">
+          <input name="accountNumber" required inputmode="numeric" maxlength="40">
+
           <label>Payment instructions (optional)</label>
           <textarea name="instructions" rows="2" placeholder="Include booking reference in transfer narration"></textarea>
-          <button type="submit">Send Payment Details</button>
+
+          <button type="submit">Send Payment Details to Customer</button>
         </form>
+
         <div class="actions">
           <button type="button" class="success markPaidButton">Confirm Payment Received</button>
           <button type="button" class="danger rejectPaymentButton">Reject Payment</button>
         </div>
+
+        <div class="admin-card">
+          <h3>Update booking status</h3>
+          <select class="bookingStatusSelect">
+            ${["pending","under_review","approved","rejected","cancelled"].map(status =>
+              `<option value="${status}" ${booking.status === status ? "selected" : ""}>${status.replace("_"," ")}</option>`
+            ).join("")}
+          </select>
+          <button type="button" class="updateStatusButton">Update Booking Status</button>
+        </div>
+
         <p class="message adminCardMessage"></p>
       </div>
     `;
 
-    const detailsForm = card.querySelector(".sendDetailsForm");
+    const message = card.querySelector(".adminCardMessage");
 
-    detailsForm.addEventListener("submit", async event => {
+    card.querySelector(".sendDetailsForm").addEventListener("submit", async event => {
       event.preventDefault();
-      const button = detailsForm.querySelector("button");
+
+      const form = event.currentTarget;
+      const button = form.querySelector("button");
       button.disabled = true;
 
-      const form = new FormData(detailsForm);
-      const payload = Object.fromEntries(form.entries());
+      const payload = Object.fromEntries(new FormData(form).entries());
+      payload.amount = Number(payload.amount);
 
       try {
         const result = await api(
           `/api/admin/bookings/${encodeURIComponent(booking.id)}/payment-details`,
-          { method:"POST", body:JSON.stringify(payload) },
+          {
+            method:"POST",
+            body:JSON.stringify(payload)
+          },
           true
         );
-        card.querySelector(".adminCardMessage").textContent = result.message;
+
+        message.textContent = result.message;
         await loadAdminBookings();
+
       } catch (error) {
-        card.querySelector(".adminCardMessage").textContent = error.message;
+        message.textContent = error.message;
         button.disabled = false;
       }
     });
@@ -743,13 +794,18 @@ async function loadAdminBookings() {
       try {
         const result = await api(
           `/api/admin/bookings/${encodeURIComponent(booking.id)}/payment-status`,
-          { method:"PATCH", body:JSON.stringify({ status:"paid" }) },
+          {
+            method:"PATCH",
+            body:JSON.stringify({ status:"paid" })
+          },
           true
         );
-        card.querySelector(".adminCardMessage").textContent = result.message;
+
+        message.textContent = result.message;
         await loadAdminBookings();
+
       } catch (error) {
-        card.querySelector(".adminCardMessage").textContent = error.message;
+        message.textContent = error.message;
       }
     });
 
@@ -759,13 +815,39 @@ async function loadAdminBookings() {
       try {
         const result = await api(
           `/api/admin/bookings/${encodeURIComponent(booking.id)}/payment-status`,
-          { method:"PATCH", body:JSON.stringify({ status:"rejected" }) },
+          {
+            method:"PATCH",
+            body:JSON.stringify({ status:"rejected" })
+          },
           true
         );
-        card.querySelector(".adminCardMessage").textContent = result.message;
+
+        message.textContent = result.message;
         await loadAdminBookings();
+
       } catch (error) {
-        card.querySelector(".adminCardMessage").textContent = error.message;
+        message.textContent = error.message;
+      }
+    });
+
+    card.querySelector(".updateStatusButton").addEventListener("click", async () => {
+      const status = card.querySelector(".bookingStatusSelect").value;
+
+      try {
+        const result = await api(
+          `/api/admin/bookings/${encodeURIComponent(booking.id)}/status`,
+          {
+            method:"PATCH",
+            body:JSON.stringify({ status })
+          },
+          true
+        );
+
+        message.textContent = result.message;
+        await loadAdminBookings();
+
+      } catch (error) {
+        message.textContent = error.message;
       }
     });
 
@@ -773,9 +855,13 @@ async function loadAdminBookings() {
   });
 }
 
-// Restore admin session for this browser tab only.
+// --------------------------------------------------
+// RESTORE ADMIN SESSION FOR THIS TAB
+// --------------------------------------------------
+
 if (currentAdminKey) {
   $("adminKey").value = currentAdminKey;
+
   loadAdminBookings()
     .then(() => {
       $("adminDashboard").classList.remove("hidden");
@@ -787,8 +873,14 @@ if (currentAdminKey) {
     });
 }
 
-// Set minimum departure date to today.
-$("departureDate").min = new Date().toISOString().slice(0, 10);
+// Set date restrictions.
+const today = new Date().toISOString().slice(0, 10);
+$("departureDate").min = today;
+$("returnDate").min = today;
+
+$("departureDate").addEventListener("change", () => {
+  $("returnDate").min = $("departureDate").value || today;
+});
 </script>
 </body>
 </html>
