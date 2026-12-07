@@ -17,8 +17,11 @@ const RATE_API = "https://open.er-api.com/v6/latest/USD";
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "skynexa-data.json");
+const RECEIPTS_DIR = path.join(DATA_DIR, "payment-receipts");
 
-app.use(express.json({ limit: "2mb" }));
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+
+app.use(express.json({ limit: "8mb" }));
 
 const CURRENCIES = {
   US:"USD", NG:"NGN", GB:"GBP", IL:"ILS", CA:"CAD", AU:"AUD",
@@ -87,9 +90,8 @@ function estimateFare(origin, destination, passengers) {
 // --------------------------------------------------
 
 function ensureDataFile() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(RECEIPTS_DIR, { recursive: true });
 
   if (!fs.existsSync(DATA_FILE)) {
     fs.writeFileSync(
@@ -131,6 +133,105 @@ function writeData(data) {
 }
 
 ensureDataFile();
+
+// --------------------------------------------------
+// PRIVATE RECEIPT IMAGE VALIDATION AND STORAGE
+// --------------------------------------------------
+
+function decodeReceipt(dataUrl) {
+  if (typeof dataUrl !== "string") {
+    throw new Error("Please select a receipt image.");
+  }
+
+  const match = dataUrl.match(
+    /^data:(image\/jpeg|image\/png|image\/webp);base64,([A-Za-z0-9+/=]+)$/
+  );
+
+  if (!match) {
+    throw new Error("Receipt must be a JPG, PNG or WebP image.");
+  }
+
+  const mimeType = match[1];
+  const base64 = match[2];
+
+  const buffer = Buffer.from(base64, "base64");
+
+  if (!buffer.length || buffer.length > MAX_RECEIPT_BYTES) {
+    throw new Error("Receipt image must not exceed 5 MB.");
+  }
+
+  // Reject malformed base64 and verify the actual file signature.
+  if (buffer.toString("base64").replace(/=+$/, "") !== base64.replace(/=+$/, "")) {
+    throw new Error("The uploaded receipt image is invalid.");
+  }
+
+  let valid = false;
+
+  if (mimeType === "image/jpeg") {
+    valid = buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff;
+  }
+
+  if (mimeType === "image/png") {
+    valid = buffer.length >= 8 &&
+      buffer.subarray(0, 8).equals(
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+      );
+  }
+
+  if (mimeType === "image/webp") {
+    valid = buffer.length >= 12 &&
+      buffer.toString("ascii", 0, 4) === "RIFF" &&
+      buffer.toString("ascii", 8, 12) === "WEBP";
+  }
+
+  if (!valid) {
+    throw new Error("The receipt file does not match its image format.");
+  }
+
+  return { buffer, mimeType };
+}
+
+function saveReceipt(dataUrl, bookingId) {
+  const { buffer, mimeType } = decodeReceipt(dataUrl);
+
+  const extension = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp"
+  }[mimeType];
+
+  const filename = `${bookingId}-${crypto.randomUUID()}${extension}`;
+  const filepath = path.join(RECEIPTS_DIR, filename);
+
+  fs.writeFileSync(filepath, buffer, { flag: "wx" });
+
+  return {
+    filename,
+    mimeType,
+    size: buffer.length,
+    submittedAt: new Date().toISOString()
+  };
+}
+
+function deleteReceiptFile(receipt) {
+  if (!receipt?.filename) return;
+
+  // Only allow generated receipt filenames.
+  if (!/^[a-zA-Z0-9-]+\.(jpg|png|webp)$/.test(receipt.filename)) {
+    return;
+  }
+
+  const filepath = path.join(RECEIPTS_DIR, receipt.filename);
+
+  try {
+    if (fs.existsSync(filepath)) fs.unlinkSync(filepath);
+  } catch (error) {
+    console.error("Receipt cleanup error:", error);
+  }
+}
 
 // --------------------------------------------------
 // ADMIN SECURITY
@@ -182,7 +283,8 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "online",
     service: "SkyNexa Air",
-    bookingSystem: "Manual booking requests and payment instructions"
+    bookingSystem: "Manual booking requests and payment instructions",
+    receiptUploads: "enabled"
   });
 });
 
@@ -269,7 +371,7 @@ app.get("/api/currency/convert", async (req, res) => {
 });
 
 // --------------------------------------------------
-// PUBLIC FLIGHT LISTINGS (KEPT FOR ADMIN-MANAGED LISTINGS)
+// PUBLIC FLIGHT LISTINGS
 // --------------------------------------------------
 
 app.get("/api/flights", (req, res) => {
@@ -295,8 +397,7 @@ app.get("/api/flights/listings", (req, res) => {
 });
 
 // --------------------------------------------------
-// CUSTOMER: CREATE A BOOKING REQUEST
-// Supports direct itinerary requests and older listing bookings.
+// CUSTOMER: CREATE BOOKING REQUEST
 // --------------------------------------------------
 
 app.post("/api/bookings", (req, res) => {
@@ -341,7 +442,6 @@ app.post("/api/bookings", (req, res) => {
     let currency = "USD";
     let fareType = "awaiting_confirmation";
 
-    // Older booking method: customer selects a published listing.
     if (flightId) {
       flight = data.flights.find(item =>
         item.id === String(flightId) && item.status === "published"
@@ -375,7 +475,6 @@ app.post("/api/bookings", (req, res) => {
         cabin: flight.cabin || cabin
       };
     } else {
-      // New direct itinerary booking request.
       const from = clean(origin, 10).toUpperCase();
       const to = clean(destination, 10).toUpperCase();
       const depart = clean(departureDate, 30);
@@ -398,6 +497,13 @@ app.post("/api/bookings", (req, res) => {
         return res.status(400).json({
           success: false,
           error: "Origin and destination cannot be the same."
+        });
+      }
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(depart)) {
+        return res.status(400).json({
+          success: false,
+          error: "Enter a valid departure date."
         });
       }
 
@@ -576,7 +682,14 @@ app.get("/api/bookings/:reference", (req, res) => {
         ? {
             submittedAt: booking.paymentProof.submittedAt,
             transferReference: booking.paymentProof.transferReference,
-            payerName: booking.paymentProof.payerName
+            payerName: booking.paymentProof.payerName,
+            receipt: booking.paymentProof.receipt
+              ? {
+                  submittedAt: booking.paymentProof.receipt.submittedAt,
+                  mimeType: booking.paymentProof.receipt.mimeType,
+                  size: booking.paymentProof.receipt.size
+                }
+              : null
           }
         : null
     }
@@ -584,57 +697,76 @@ app.get("/api/bookings/:reference", (req, res) => {
 });
 
 // --------------------------------------------------
-// CUSTOMER: SUBMIT TRANSFER EVIDENCE
+// CUSTOMER: SUBMIT TRANSFER REFERENCE AND RECEIPT PHOTO
 // --------------------------------------------------
 
 app.post("/api/bookings/:reference/payment-proof", (req, res) => {
-  const email = clean(req.body.email, 180).toLowerCase();
-  const payerName = clean(req.body.payerName, 120);
-  const transferReference = clean(req.body.transferReference, 150);
+  try {
+    const email = clean(req.body.email, 180).toLowerCase();
+    const payerName = clean(req.body.payerName, 120);
+    const transferReference = clean(req.body.transferReference, 150);
+    const receiptDataUrl = req.body.receiptDataUrl;
 
-  if (!email || !payerName || !transferReference) {
-    return res.status(400).json({
+    if (!email || !payerName || !transferReference || !receiptDataUrl) {
+      return res.status(400).json({
+        success: false,
+        error: "Email, payer name, transfer reference and receipt photo are required."
+      });
+    }
+
+    const { data, booking } = findCustomerBooking(req.params.reference, email);
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking reference or email was not found."
+      });
+    }
+
+    if (!booking.paymentDetails) {
+      return res.status(409).json({
+        success: false,
+        error: "Payment details have not yet been sent."
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(409).json({
+        success: false,
+        error: "This payment is already confirmed."
+      });
+    }
+
+    // Validate and save the image privately.
+    const receipt = saveReceipt(receiptDataUrl, booking.id);
+
+    // Remove a previously uploaded receipt if the customer replaces it.
+    if (booking.paymentProof?.receipt) {
+      deleteReceiptFile(booking.paymentProof.receipt);
+    }
+
+    booking.paymentProof = {
+      payerName,
+      transferReference,
+      submittedAt: new Date().toISOString(),
+      receipt
+    };
+
+    booking.paymentStatus = "proof_submitted";
+    writeData(data);
+
+    res.json({
+      success: true,
+      message: "Your transfer reference and receipt photo have been received. Payment is awaiting manual verification."
+    });
+  } catch (error) {
+    console.error("Payment receipt upload error:", error);
+
+    res.status(400).json({
       success: false,
-      error: "Email, payer name and transfer reference are required."
+      error: error.message || "Unable to upload payment receipt."
     });
   }
-
-  const { data, booking } = findCustomerBooking(req.params.reference, email);
-
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking reference or email was not found."
-    });
-  }
-
-  if (!booking.paymentDetails) {
-    return res.status(409).json({
-      success: false,
-      error: "Payment details have not yet been sent."
-    });
-  }
-
-  if (booking.paymentStatus === "paid") {
-    return res.status(409).json({
-      success: false,
-      error: "This payment is already confirmed."
-    });
-  }
-
-  booking.paymentProof = {
-    payerName,
-    transferReference,
-    submittedAt: new Date().toISOString()
-  };
-
-  booking.paymentStatus = "proof_submitted";
-  writeData(data);
-
-  res.json({
-    success: true,
-    message: "Transfer reference received. Payment is awaiting manual verification."
-  });
 });
 
 // --------------------------------------------------
@@ -761,11 +893,69 @@ app.delete("/api/admin/flights/:id", requireAdmin, (req, res) => {
 // --------------------------------------------------
 
 app.get("/api/admin/bookings", requireAdmin, (req, res) => {
-  res.json({ success: true, bookings: readData().bookings });
+  const bookings = readData().bookings.map(booking => ({
+    ...booking,
+    paymentProof: booking.paymentProof
+      ? {
+          payerName: booking.paymentProof.payerName,
+          transferReference: booking.paymentProof.transferReference,
+          submittedAt: booking.paymentProof.submittedAt,
+          receipt: booking.paymentProof.receipt
+            ? {
+                submittedAt: booking.paymentProof.receipt.submittedAt,
+                mimeType: booking.paymentProof.receipt.mimeType,
+                size: booking.paymentProof.receipt.size
+              }
+            : null
+        }
+      : null
+  }));
+
+  res.json({ success: true, bookings });
 });
 
 // --------------------------------------------------
-// ADMIN: SEND PAYMENT DETAILS AND SET THE FINAL AMOUNT
+// ADMIN: VIEW A PRIVATE PAYMENT RECEIPT
+// --------------------------------------------------
+
+app.get("/api/admin/bookings/:id/payment-receipt", requireAdmin, (req, res) => {
+  const data = readData();
+  const booking = data.bookings.find(item => item.id === req.params.id);
+  const receipt = booking?.paymentProof?.receipt;
+
+  if (!receipt?.filename) {
+    return res.status(404).json({
+      success: false,
+      error: "No receipt photo was uploaded for this booking."
+    });
+  }
+
+  if (!/^[a-zA-Z0-9-]+\.(jpg|png|webp)$/.test(receipt.filename)) {
+    return res.status(400).json({
+      success: false,
+      error: "Receipt file reference is invalid."
+    });
+  }
+
+  const filepath = path.join(RECEIPTS_DIR, receipt.filename);
+
+  if (!fs.existsSync(filepath)) {
+    return res.status(404).json({
+      success: false,
+      error: "Receipt image is unavailable. Check your Render storage configuration."
+    });
+  }
+
+  res.setHeader("Content-Type", receipt.mimeType);
+  res.setHeader("Content-Disposition", "inline");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+
+  res.sendFile(filepath);
+});
+
+// --------------------------------------------------
+// ADMIN: SEND PAYMENT DETAILS AND SET FINAL AMOUNT
 // --------------------------------------------------
 
 app.post("/api/admin/bookings/:id/payment-details", requireAdmin, (req, res) => {
@@ -860,7 +1050,7 @@ app.patch("/api/admin/bookings/:id/payment-status", requireAdmin, (req, res) => 
   if (status === "paid" && !booking.paymentProof) {
     return res.status(409).json({
       success: false,
-      error: "The customer must submit a transfer reference before payment can be confirmed."
+      error: "The customer must submit payment evidence before payment can be confirmed."
     });
   }
 
@@ -1032,4 +1222,5 @@ app.get("*", (req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SkyNexa Air running on port ${PORT}`);
   console.log(`Data directory: ${DATA_DIR}`);
+  console.log(`Private receipt directory: ${RECEIPTS_DIR}`);
 });
