@@ -6,12 +6,170 @@ const crypto = require("crypto");
 const path = require("path");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 10000;
 
-app.use(express.json({ limit: "1mb" }));
+const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY || "";
+const DUFFEL_ACCESS_TOKEN = process.env.DUFFEL_ACCESS_TOKEN || "";
+
+const MIN_HOUSTON_ISRAEL_FARE_USD = 2640.76;
+const RATE_API = "https://open.er-api.com/v6/latest/USD";
+
+app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
-// Health check
+const CURRENCIES = {
+  US: "USD",
+  NG: "NGN",
+  GB: "GBP",
+  IL: "ILS",
+  CA: "CAD",
+  AU: "AUD",
+  EU: "EUR",
+  FR: "EUR",
+  DE: "EUR",
+  IT: "EUR",
+  ES: "EUR",
+  NL: "EUR",
+  IE: "EUR",
+  GH: "GHS",
+  ZA: "ZAR",
+  KE: "KES",
+  UG: "UGX",
+  IN: "INR",
+  AE: "AED",
+  SA: "SAR",
+  CH: "CHF",
+  JP: "JPY",
+  CN: "CNY",
+  BR: "BRL",
+  MX: "MXN",
+  SG: "SGD",
+  NZ: "NZD",
+  TR: "TRY"
+};
+
+const CURRENCY_SYMBOLS = {
+  USD: "$",
+  NGN: "₦",
+  GBP: "£",
+  EUR: "€",
+  ILS: "₪",
+  CAD: "CA$",
+  AUD: "A$",
+  GHS: "GH₵",
+  ZAR: "R",
+  KES: "KSh",
+  UGX: "USh",
+  INR: "₹",
+  AED: "د.إ",
+  SAR: "﷼",
+  CHF: "CHF",
+  JPY: "¥",
+  CNY: "¥",
+  BRL: "R$",
+  MXN: "MX$",
+  SGD: "S$",
+  NZD: "NZ$",
+  TRY: "₺"
+};
+
+const ISRAEL_AIRPORTS = ["TLV", "ETM", "HFA"];
+
+function isHoustonToIsrael(origin, destination) {
+  return (
+    String(origin).toUpperCase() === "IAH" &&
+    ISRAEL_AIRPORTS.includes(String(destination).toUpperCase())
+  );
+}
+
+function calculateFare({
+  origin,
+  destination,
+  supplierFareUSD,
+  passengers
+}) {
+  const count = Number(passengers);
+  const supplierFare = Number(supplierFareUSD);
+
+  if (!Number.isInteger(count) || count < 1 || count > 9) {
+    throw new Error("Passengers must be between 1 and 9.");
+  }
+
+  if (!Number.isFinite(supplierFare) || supplierFare <= 0) {
+    throw new Error("Invalid supplier fare.");
+  }
+
+  const minimumApplies = isHoustonToIsrael(origin, destination);
+
+  const farePerPassenger = minimumApplies
+    ? Math.max(supplierFare, MIN_HOUSTON_ISRAEL_FARE_USD)
+    : supplierFare;
+
+  return {
+    origin: String(origin).toUpperCase(),
+    destination: String(destination).toUpperCase(),
+    passengers: count,
+    currency: "USD",
+    minimumApplied: minimumApplies,
+    minimumPerPassengerUSD: minimumApplies
+      ? MIN_HOUSTON_ISRAEL_FARE_USD
+      : null,
+    farePerPassengerUSD: Number(farePerPassenger.toFixed(2)),
+    totalUSD: Number((farePerPassenger * count).toFixed(2))
+  };
+}
+
+// Get exchange rates from USD.
+let cachedRates = null;
+let ratesUpdatedAt = 0;
+
+async function getExchangeRates() {
+  const now = Date.now();
+
+  if (cachedRates && now - ratesUpdatedAt < 60 * 60 * 1000) {
+    return cachedRates;
+  }
+
+  const response = await fetch(RATE_API);
+
+  if (!response.ok) {
+    throw new Error("Exchange rate service unavailable.");
+  }
+
+  const data = await response.json();
+
+  if (data.result !== "success" || !data.rates) {
+    throw new Error("Could not retrieve exchange rates.");
+  }
+
+  cachedRates = data.rates;
+  ratesUpdatedAt = now;
+
+  return cachedRates;
+}
+
+function getCountryCode(req) {
+  return (
+    req.headers["cf-ipcountry"] ||
+    req.headers["x-vercel-ip-country"] ||
+    req.headers["x-country-code"] ||
+    "US"
+  ).toUpperCase();
+}
+
+function getCustomerCurrency(req) {
+  const country = getCountryCode(req);
+  return CURRENCIES[country] || "USD";
+}
+
+function formatMoney(amount, currency) {
+  return new Intl.NumberFormat("en", {
+    style: "currency",
+    currency
+  }).format(amount);
+}
+
+// Health check.
 app.get("/api/health", (req, res) => {
   res.json({
     status: "online",
@@ -20,14 +178,82 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Flight search
+// Automatic country and currency detection.
+app.get("/api/currency/location", (req, res) => {
+  const country = getCountryCode(req);
+
+  res.json({
+    success: true,
+    country,
+    currency: CURRENCIES[country] || "USD",
+    symbol: CURRENCY_SYMBOLS[CURRENCIES[country]] || "$"
+  });
+});
+
+// Supported currencies.
+app.get("/api/currency/supported", (req, res) => {
+  const currencies = [
+    ...new Set(Object.values(CURRENCIES))
+  ];
+
+  res.json({
+    success: true,
+    currencies
+  });
+});
+
+// Convert USD into the customer's chosen currency.
+app.get("/api/currency/convert", async (req, res) => {
+  try {
+    const amount = Number(req.query.amount || 1);
+    const currency = String(
+      req.query.currency || getCustomerCurrency(req)
+    ).toUpperCase();
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({
+        error: "Invalid amount."
+      });
+    }
+
+    const rates = await getExchangeRates();
+    const rate = rates[currency];
+
+    if (!rate) {
+      return res.status(400).json({
+        error: "Currency is not supported."
+      });
+    }
+
+    const converted = amount * rate;
+
+    res.json({
+      success: true,
+      originalAmount: amount,
+      originalCurrency: "USD",
+      convertedAmount: Number(converted.toFixed(2)),
+      currency,
+      symbol: CURRENCY_SYMBOLS[currency] || currency,
+      exchangeRate: rate,
+      formattedAmount: formatMoney(converted, currency),
+      rateTimestamp: new Date(ratesUpdatedAt).toISOString()
+    });
+
+  } catch (error) {
+    console.error("Currency conversion error:", error);
+    res.status(503).json({
+      error: "Currency conversion is temporarily unavailable."
+    });
+  }
+});
+
+// Flight search.
 app.post("/api/flights/search", async (req, res) => {
   try {
-    const token = process.env.DUFFEL_ACCESS_TOKEN;
-
-    if (!token) {
+    if (!DUFFEL_ACCESS_TOKEN) {
       return res.status(503).json({
-        error: "Flight search is not configured yet."
+        error: "Live flight search is not enabled yet.",
+        message: "Duffel API access is required."
       });
     }
 
@@ -37,103 +263,57 @@ app.post("/api/flights/search", async (req, res) => {
       departureDate,
       returnDate,
       passengers = 1,
-      cabinClass = "economy",
-      tripType = "one_way"
+      cabin = "economy"
     } = req.body;
 
-    const validAirport = /^[A-Z]{3}$/;
-
-    if (
-      !validAirport.test(String(origin || "").toUpperCase()) ||
-      !validAirport.test(String(destination || "").toUpperCase())
-    ) {
+    if (!origin || !destination || !departureDate) {
       return res.status(400).json({
-        error: "Enter valid three-letter airport codes."
+        error: "Enter origin, destination and departure date."
       });
     }
 
-    if (origin.toUpperCase() === destination.toUpperCase()) {
-      return res.status(400).json({
-        error: "Departure and destination airports must differ."
-      });
-    }
+    const count = Number(passengers);
 
-    if (!departureDate || !/^\d{4}-\d{2}-\d{2}$/.test(departureDate)) {
-      return res.status(400).json({
-        error: "Enter a valid departure date."
-      });
-    }
-
-    if (
-      tripType === "round_trip" &&
-      (!returnDate || !/^\d{4}-\d{2}-\d{2}$/.test(returnDate))
-    ) {
-      return res.status(400).json({
-        error: "Enter a valid return date."
-      });
-    }
-
-    const passengerCount = Number(passengers);
-
-    if (
-      !Number.isInteger(passengerCount) ||
-      passengerCount < 1 ||
-      passengerCount > 9
-    ) {
+    if (!Number.isInteger(count) || count < 1 || count > 9) {
       return res.status(400).json({
         error: "Passenger count must be between 1 and 9."
       });
     }
 
-    const allowedCabins = [
-      "economy",
-      "premium_economy",
-      "business",
-      "first"
-    ];
+    const slices = [{
+      origin: String(origin).toUpperCase(),
+      destination: String(destination).toUpperCase(),
+      departure_date: departureDate
+    }];
 
-    if (!allowedCabins.includes(cabinClass)) {
-      return res.status(400).json({
-        error: "Invalid cabin class."
-      });
-    }
-
-    const slices = [
-      {
-        origin: origin.toUpperCase(),
-        destination: destination.toUpperCase(),
-        departure_date: departureDate
-      }
-    ];
-
-    if (tripType === "round_trip") {
+    if (returnDate) {
       slices.push({
-        origin: destination.toUpperCase(),
-        destination: origin.toUpperCase(),
+        origin: String(destination).toUpperCase(),
+        destination: String(origin).toUpperCase(),
         departure_date: returnDate
       });
     }
 
-    const passengerList = Array.from(
-      { length: passengerCount },
+    const passengersList = Array.from(
+      { length: count },
       () => ({ type: "adult" })
     );
 
     const response = await fetch(
-      "https://api.duffel.com/air/offer_requests?return_offers=true",
+      "https://api.duffel.com/air/offer_requests",
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "Duffel-Version": "v2"
+          Authorization: `Bearer ${DUFFEL_ACCESS_TOKEN}`,
+          "Duffel-Version": "v2",
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           data: {
             slices,
-            passengers: passengerList,
-            cabin_class: cabinClass
+            passengers: passengersList,
+            cabin_class: cabin,
+            return_offers: true
           }
         })
       }
@@ -142,89 +322,143 @@ app.post("/api/flights/search", async (req, res) => {
     const result = await response.json();
 
     if (!response.ok) {
-      console.error("Duffel error:", result);
-
-      return res.status(502).json({
-        error: "Flight provider could not complete the search."
+      return res.status(400).json({
+        error: "Flight provider search failed.",
+        details: result
       });
     }
 
-    return res.json(result);
+    const offers = result.data?.offers || [];
+
+    const rates = await getExchangeRates();
+    const customerCurrency = getCustomerCurrency(req);
+    const exchangeRate = rates[customerCurrency];
+
+    const formattedOffers = offers.map(offer => {
+      const originalTotal = Number(offer.total_amount);
+      const originalCurrency = offer.total_currency;
+
+      // Only enforce the USD minimum when supplier currency is USD.
+      let totalUSD = originalTotal;
+
+      if (originalCurrency === "USD") {
+        const fare = calculateFare({
+          origin,
+          destination,
+          supplierFareUSD: originalTotal / count,
+          passengers: count
+        });
+
+        totalUSD = fare.totalUSD;
+      }
+
+      const usdRate = rates[originalCurrency];
+
+      if (!usdRate || !exchangeRate) {
+        return {
+          ...offer,
+          currencyConversionAvailable: false
+        };
+      }
+
+      const normalizedUSD = totalUSD / usdRate;
+      const localTotal = normalizedUSD * exchangeRate;
+
+      return {
+        ...offer,
+        displayCurrency: customerCurrency,
+        displayTotal: Number(localTotal.toFixed(2)),
+        displayFormatted: formatMoney(localTotal, customerCurrency),
+        originalSupplierCurrency: originalCurrency,
+        originalSupplierTotal: originalTotal,
+        minimumApplied:
+          isHoustonToIsrael(origin, destination) &&
+          originalCurrency === "USD"
+      };
+    });
+
+    res.json({
+      success: true,
+      detectedCountry: getCountryCode(req),
+      displayCurrency: customerCurrency,
+      offers: formattedOffers
+    });
 
   } catch (error) {
     console.error("Flight search error:", error);
-
-    return res.status(500).json({
+    res.status(500).json({
       error: "Unable to search flights."
     });
   }
 });
 
-// Initialize Paystack test payment
+// Paystack test checkout.
 app.post("/api/payments/initialize", async (req, res) => {
   try {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY;
-
-    if (!secretKey) {
+    if (!PAYSTACK_SECRET_KEY.startsWith("sk_test_")) {
       return res.status(503).json({
-        error: "Payment service is not configured."
+        error: "Paystack test secret key is required."
       });
     }
 
-    if (!secretKey.startsWith("sk_test_")) {
-      return res.status(403).json({
-        error: "Live payments are disabled until booking fulfilment is ready."
-      });
-    }
+    const {
+      email,
+      origin,
+      destination,
+      passengers,
+      supplierFareUSD
+    } = req.body;
 
-    const { email, amount, bookingReference } = req.body;
-
-    if (
-      !email ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
+    if (!email || !origin || !destination || supplierFareUSD === undefined) {
       return res.status(400).json({
-        error: "Enter a valid email address."
+        error: "Booking and email information are required."
       });
     }
 
-    const amountInNaira = Number(amount);
+    const fare = calculateFare({
+      origin,
+      destination,
+      supplierFareUSD,
+      passengers
+    });
 
-    if (
-      !Number.isFinite(amountInNaira) ||
-      amountInNaira < 100 ||
-      amountInNaira > 10000000
-    ) {
-      return res.status(400).json({
-        error: "Invalid payment amount."
+    // Paystack NGN checkout.
+    const rates = await getExchangeRates();
+    const ngnRate = rates.NGN;
+
+    if (!ngnRate) {
+      return res.status(503).json({
+        error: "NGN exchange rate unavailable."
       });
     }
+
+    const amountNaira = fare.totalUSD * ngnRate;
+    const amountKobo = Math.round(amountNaira * 100);
 
     const reference =
-      "SKYNEXA_" +
-      Date.now() +
-      "_" +
-      crypto.randomBytes(5).toString("hex");
+      "SKYNEXA_" + crypto.randomBytes(12).toString("hex");
 
     const response = await fetch(
       "https://api.paystack.co/transaction/initialize",
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${secretKey}`,
+          Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
           email,
-          amount: Math.round(amountInNaira * 100),
-          currency: "NGN",
+          amount: amountKobo,
           reference,
+          currency: "NGN",
           metadata: {
-            booking_reference: String(
-              bookingReference || "TEST_BOOKING"
-            ),
-            platform: "SkyNexa Air",
-            payment_mode: "test"
+            service: "SkyNexa Air",
+            origin: fare.origin,
+            destination: fare.destination,
+            passengers: fare.passengers,
+            fareUSD: fare.totalUSD,
+            minimumApplied: fare.minimumApplied,
+            exchangeRateUSDToNGN: ngnRate
           }
         })
       }
@@ -233,53 +467,43 @@ app.post("/api/payments/initialize", async (req, res) => {
     const result = await response.json();
 
     if (!response.ok || !result.status) {
-      console.error("Paystack error:", result);
-
-      return res.status(502).json({
-        error: "Paystack could not initialize payment."
+      return res.status(400).json({
+        error: "Paystack payment initialization failed.",
+        details: result
       });
     }
 
-    return res.json({
-      status: true,
+    res.json({
+      success: true,
+      reference,
       authorization_url: result.data.authorization_url,
-      reference: result.data.reference
+      fareUSD: fare.totalUSD,
+      paymentCurrency: "NGN",
+      paymentAmount: Number(amountNaira.toFixed(2))
     });
 
   } catch (error) {
     console.error("Payment initialization error:", error);
-
-    return res.status(500).json({
+    res.status(500).json({
       error: "Unable to initialize payment."
     });
   }
 });
 
-// Verify Paystack transaction
+// Verify Paystack payment.
 app.get("/api/payments/verify/:reference", async (req, res) => {
   try {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY;
-
-    if (!secretKey || !secretKey.startsWith("sk_test_")) {
-      return res.status(403).json({
-        error: "Verification is restricted to test mode."
-      });
-    }
-
-    const reference = req.params.reference;
-
-    if (!/^SKYNEXA_[A-Za-z0-9_]+$/.test(reference)) {
-      return res.status(400).json({
-        error: "Invalid payment reference."
+    if (!PAYSTACK_SECRET_KEY.startsWith("sk_test_")) {
+      return res.status(503).json({
+        error: "Paystack test key is required."
       });
     }
 
     const response = await fetch(
-      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(req.params.reference)}`,
       {
         headers: {
-          Authorization: `Bearer ${secretKey}`,
-          Accept: "application/json"
+          Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`
         }
       }
     );
@@ -288,74 +512,76 @@ app.get("/api/payments/verify/:reference", async (req, res) => {
 
     if (!response.ok || !result.status) {
       return res.status(400).json({
-        error: "Unable to verify transaction."
+        success: false,
+        error: "Payment verification failed."
       });
     }
 
-    return res.json({
-      status: true,
+    res.json({
+      success: true,
       reference: result.data.reference,
-      payment_status: result.data.status,
-      amount: result.data.amount,
+      paymentStatus: result.data.status,
+      amount: result.data.amount / 100,
       currency: result.data.currency,
-      message:
-        result.data.status === "success"
-          ? "Test payment verified. This is not a flight ticket."
-          : "Payment has not been confirmed."
+      paid: result.data.status === "success"
     });
 
   } catch (error) {
-    console.error("Verification error:", error);
-
-    return res.status(500).json({
-      error: "Payment verification failed."
+    console.error("Payment verification error:", error);
+    res.status(500).json({
+      error: "Unable to verify payment."
     });
   }
 });
 
-// Paystack webhook
-app.post("/api/payments/webhook", (req, res) => {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  const signature = req.headers["x-paystack-signature"];
+// Paystack webhook.
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  (req, res) => {
+    try {
+      if (!PAYSTACK_SECRET_KEY.startsWith("sk_test_")) {
+        return res.sendStatus(503);
+      }
 
-  if (!secretKey || !signature) {
-    return res.sendStatus(401);
+      const signature = req.headers["x-paystack-signature"];
+
+      const expected = crypto
+        .createHmac("sha512", PAYSTACK_SECRET_KEY)
+        .update(req.body)
+        .digest("hex");
+
+      if (
+        typeof signature !== "string" ||
+        signature.length !== expected.length ||
+        !crypto.timingSafeEqual(
+          Buffer.from(signature),
+          Buffer.from(expected)
+        )
+      ) {
+        return res.sendStatus(401);
+      }
+
+      const event = JSON.parse(req.body.toString("utf8"));
+
+      console.log("Paystack event:", event.event);
+
+      res.sendStatus(200);
+
+    } catch (error) {
+      console.error("Webhook error:", error);
+      res.sendStatus(400);
+    }
   }
+);
 
-  const expectedSignature = crypto
-    .createHmac("sha512", secretKey)
-    .update(JSON.stringify(req.body))
-    .digest("hex");
-
-  const received = Buffer.from(signature, "utf8");
-  const expected = Buffer.from(expectedSignature, "utf8");
-
-  if (
-    received.length !== expected.length ||
-    !crypto.timingSafeEqual(received, expected)
-  ) {
-    return res.sendStatus(401);
-  }
-
-  console.log("Verified Paystack webhook:", req.body.event);
-
-  return res.sendStatus(200);
-});
-
-// Booking lookup placeholder
-app.get("/api/bookings/:reference", (req, res) => {
-  return res.status(503).json({
-    error: "Booking records are not enabled yet."
-  });
-});
-
-// Website fallback
+// Website fallback.
 app.get("*", (req, res) => {
   res.sendFile(
     path.join(__dirname, "public", "index.html")
   );
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`SkyNexa Air running on port ${PORT}`);
 });
