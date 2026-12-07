@@ -145,6 +145,57 @@ button.success { background:#087a4b; }
 }
 .site-footer p { color:#c6d7ed; font-size:14px; }
 .copyright { margin-top:16px; font-size:12px !important; }
+
+.receipt-preview {
+  display:block;
+  max-width:100%;
+  max-height:320px;
+  margin-top:12px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  object-fit:contain;
+  background:white;
+}
+.receipt-help {
+  color:var(--muted);
+  font-size:12px;
+  margin-top:6px;
+}
+.receipt-modal {
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  background:rgba(3,12,25,.88);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+}
+.receipt-modal-content {
+  background:white;
+  border-radius:12px;
+  padding:16px;
+  width:100%;
+  max-width:800px;
+  max-height:90vh;
+  overflow:auto;
+}
+.receipt-modal-content img {
+  display:block;
+  max-width:100%;
+  max-height:70vh;
+  margin:12px auto;
+  object-fit:contain;
+}
+.receipt-modal-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+.receipt-modal-header h3 { margin:0; }
+.receipt-modal-close { background:#e8eef7 !important; color:var(--navy) !important; }
+
 @media(max-width:650px) {
   .grid { grid-template-columns:1fr; }
   .panel { padding:19px; }
@@ -175,7 +226,6 @@ button.success { background:#087a4b; }
 
   <form id="bookingForm">
     <div class="grid">
-
       <div>
         <label for="origin">Origin airport code</label>
         <input id="origin" maxlength="3" placeholder="e.g. IAH" required>
@@ -328,10 +378,22 @@ button.success { background:#087a4b; }
   <p class="copyright">© 2026 SkyNexa Air. All rights reserved.</p>
 </footer>
 
+<div id="receiptModal" class="receipt-modal hidden" role="dialog" aria-modal="true" aria-label="Payment receipt">
+  <div class="receipt-modal-content">
+    <div class="receipt-modal-header">
+      <h3>Customer Payment Receipt</h3>
+      <button type="button" class="receipt-modal-close" id="closeReceiptModal">Close</button>
+    </div>
+    <p id="receiptModalMessage" class="message"></p>
+    <img id="receiptModalImage" class="hidden" alt="Uploaded payment receipt">
+  </div>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
 
 let currentAdminKey = sessionStorage.getItem("skynexaAdminKey") || "";
+let currentReceiptObjectUrl = null;
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -380,6 +442,34 @@ async function api(url, options = {}, admin = false) {
 
   return data;
 }
+
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read the selected image."));
+
+    reader.readAsDataURL(file);
+  });
+}
+
+function closeReceiptModal() {
+  $("receiptModal").classList.add("hidden");
+  $("receiptModalImage").classList.add("hidden");
+  $("receiptModalImage").removeAttribute("src");
+
+  if (currentReceiptObjectUrl) {
+    URL.revokeObjectURL(currentReceiptObjectUrl);
+    currentReceiptObjectUrl = null;
+  }
+}
+
+$("closeReceiptModal").addEventListener("click", closeReceiptModal);
+
+$("receiptModal").addEventListener("click", event => {
+  if (event.target === $("receiptModal")) closeReceiptModal();
+});
 
 // --------------------------------------------------
 // CUSTOMER BOOKING REQUEST
@@ -524,8 +614,8 @@ function renderCustomerBooking(booking, reference, email) {
     if (booking.paymentStatus !== "paid") {
       html += `
         <form id="proofForm" class="payment-box">
-          <h3>Submit transfer reference</h3>
-          <p class="intro">Only submit this after you have made the transfer.</p>
+          <h3>Submit payment evidence</h3>
+          <p class="intro">After making your transfer, enter the transfer details and upload a clear photo of your payment receipt.</p>
 
           <label for="payerName">Name on sending account</label>
           <input id="payerName" required maxlength="120">
@@ -533,7 +623,19 @@ function renderCustomerBooking(booking, reference, email) {
           <label for="transferReference">Bank transfer reference / transaction ID</label>
           <input id="transferReference" required maxlength="150">
 
-          <button type="submit">Submit Payment Evidence</button>
+          <label for="receiptFile">Upload payment receipt photo</label>
+          <input
+            id="receiptFile"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            required
+          >
+          <p class="receipt-help">Accepted formats: JPG, PNG or WEBP. Maximum image size: 5 MB.</p>
+
+          <img id="receiptPreview" class="receipt-preview hidden" alt="Payment receipt preview">
+
+          <button type="submit" id="proofSubmitButton">Submit Payment Evidence</button>
+          <p id="proofMessage" class="message" role="status"></p>
         </form>
       `;
     }
@@ -549,13 +651,18 @@ function renderCustomerBooking(booking, reference, email) {
 
   if (booking.paymentProof) {
     html += `
-      <p><strong>Transfer reference submitted:</strong> ${escapeHTML(booking.paymentProof.transferReference)}</p>
-      <p><strong>Evidence submitted:</strong> ${escapeHTML(booking.paymentProof.submittedAt)}</p>
+      <div class="payment-box">
+        <h3>Payment evidence received</h3>
+        <p><strong>Payer:</strong> ${escapeHTML(booking.paymentProof.payerName)}</p>
+        <p><strong>Transfer reference:</strong> ${escapeHTML(booking.paymentProof.transferReference)}</p>
+        <p><strong>Submitted:</strong> ${escapeHTML(booking.paymentProof.submittedAt)}</p>
+        <p><strong>Receipt:</strong> Uploaded — awaiting manual verification.</p>
+      </div>
     `;
   }
 
   html += `
-      <p class="notice">A submitted transfer reference is not payment confirmation. SkyNexa Air must verify that funds have actually arrived before marking payment as paid. Payment does not itself issue an airline ticket. Your ticket is only confirmed after the supplier booking succeeds and the ticket is issued.</p>
+      <p class="notice">A submitted transfer reference or receipt is not payment confirmation. SkyNexa Air must verify that funds have actually arrived before marking payment as paid. Payment does not itself issue an airline ticket. Your ticket is only confirmed after the supplier booking succeeds and the ticket is issued.</p>
     </div>
   `;
 
@@ -588,16 +695,75 @@ function renderCustomerBooking(booking, reference, email) {
     });
   }
 
+  const receiptFile = $("receiptFile");
+
+  if (receiptFile) {
+    receiptFile.addEventListener("change", async () => {
+      const file = receiptFile.files[0];
+      const preview = $("receiptPreview");
+
+      preview.classList.add("hidden");
+      preview.removeAttribute("src");
+
+      if (!file) return;
+
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+      if (!allowedTypes.includes(file.type)) {
+        receiptFile.value = "";
+        showMessage("proofMessage", "Please select a JPG, PNG or WEBP image.", "error");
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        receiptFile.value = "";
+        showMessage("proofMessage", "Your receipt image is larger than 5 MB. Please choose a smaller image.", "error");
+        return;
+      }
+
+      try {
+        const dataUrl = await fileToDataURL(file);
+        preview.src = dataUrl;
+        preview.classList.remove("hidden");
+        showMessage("proofMessage", "Receipt image selected. Check the preview before submitting.", "good");
+      } catch (error) {
+        showMessage("proofMessage", error.message, "error");
+      }
+    });
+  }
+
   const proofForm = $("proofForm");
 
   if (proofForm) {
     proofForm.addEventListener("submit", async event => {
       event.preventDefault();
 
-      const submit = proofForm.querySelector("button");
+      const submit = $("proofSubmitButton");
+      const file = $("receiptFile").files[0];
+
+      if (!file) {
+        showMessage("proofMessage", "Please select your payment receipt photo.", "error");
+        return;
+      }
+
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+      if (!allowedTypes.includes(file.type)) {
+        showMessage("proofMessage", "Only JPG, PNG or WEBP receipt images are accepted.", "error");
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        showMessage("proofMessage", "Your receipt image exceeds the 5 MB limit.", "error");
+        return;
+      }
+
       submit.disabled = true;
+      showMessage("proofMessage", "Uploading your receipt and submitting payment evidence...");
 
       try {
+        const receiptDataUrl = await fileToDataURL(file);
+
         const result = await api(
           `/api/bookings/${encodeURIComponent(reference)}/payment-proof`,
           {
@@ -605,7 +771,8 @@ function renderCustomerBooking(booking, reference, email) {
             body:JSON.stringify({
               email,
               payerName:$("payerName").value.trim(),
-              transferReference:$("transferReference").value.trim()
+              transferReference:$("transferReference").value.trim(),
+              receiptDataUrl
             })
           }
         );
@@ -614,7 +781,7 @@ function renderCustomerBooking(booking, reference, email) {
         await lookupBooking(reference, email);
 
       } catch (error) {
-        showMessage("customerPaymentMessage", error.message, "error");
+        showMessage("proofMessage", error.message, "error");
         submit.disabled = false;
       }
     });
@@ -651,10 +818,56 @@ $("adminLogoutButton").addEventListener("click", () => {
   $("adminKey").value = "";
   $("adminDashboard").classList.add("hidden");
   $("adminBookings").innerHTML = "";
+  closeReceiptModal();
   showMessage("adminMessage", "You have logged out.");
 });
 
 $("refreshBookingsButton").addEventListener("click", loadAdminBookings);
+
+// --------------------------------------------------
+// ADMIN: SECURE RECEIPT VIEWER
+// --------------------------------------------------
+
+async function viewPaymentReceipt(bookingId) {
+  closeReceiptModal();
+  $("receiptModal").classList.remove("hidden");
+  showMessage("receiptModalMessage", "Loading customer receipt...");
+  $("receiptModalImage").classList.add("hidden");
+
+  try {
+    const response = await fetch(
+      `/api/admin/bookings/${encodeURIComponent(bookingId)}/payment-receipt`,
+      {
+        method:"GET",
+        headers:{
+          "x-admin-key":currentAdminKey
+        },
+        cache:"no-store"
+      }
+    );
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || data.message || "Could not load the receipt.");
+    }
+
+    const blob = await response.blob();
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(blob.type)) {
+      throw new Error("The server returned an unsupported receipt image.");
+    }
+
+    currentReceiptObjectUrl = URL.createObjectURL(blob);
+
+    $("receiptModalImage").src = currentReceiptObjectUrl;
+    $("receiptModalImage").classList.remove("hidden");
+
+    showMessage("receiptModalMessage", "Receipt loaded successfully.", "good");
+
+  } catch (error) {
+    showMessage("receiptModalMessage", error.message, "error");
+  }
+}
 
 // --------------------------------------------------
 // ADMIN: VIEW AND MANAGE BOOKING REQUESTS
@@ -706,6 +919,13 @@ async function loadAdminBookings() {
           <p><strong>Payer:</strong> ${escapeHTML(proof.payerName)}</p>
           <p><strong>Transfer reference:</strong> ${escapeHTML(proof.transferReference)}</p>
           <p><strong>Submitted:</strong> ${escapeHTML(proof.submittedAt)}</p>
+          <p><strong>Verification:</strong> Awaiting manual review</p>
+          ${proof.receipt ? `
+            <p><strong>Receipt image:</strong> Uploaded</p>
+            <button type="button" class="viewReceiptButton">View Payment Receipt</button>
+          ` : `
+            <p>No receipt image is attached to this payment evidence.</p>
+          `}
         </div>
       ` : ""}
 
@@ -758,6 +978,14 @@ async function loadAdminBookings() {
     `;
 
     const message = card.querySelector(".adminCardMessage");
+
+    const viewReceiptButton = card.querySelector(".viewReceiptButton");
+
+    if (viewReceiptButton) {
+      viewReceiptButton.addEventListener("click", () => {
+        viewPaymentReceipt(booking.id);
+      });
+    }
 
     card.querySelector(".sendDetailsForm").addEventListener("submit", async event => {
       event.preventDefault();
