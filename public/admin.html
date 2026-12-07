@@ -4,139 +4,348 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
 <title>SkyNexa Air | Admin Dashboard</title>
+
 <style>
 :root {
-  --bg:#080d18;--panel:#111a2b;--panel2:#172238;
-  --text:#f5f7fb;--muted:#9baac1;--gold:#d8b46a;
-  --line:#29364d;--green:#39c98a;--red:#f16c78;
+  --bg:#080d18;
+  --panel:#111a2b;
+  --panel2:#172238;
+  --text:#f5f7fb;
+  --muted:#9baac1;
+  --gold:#d8b46a;
+  --line:#29364d;
+  --green:#39c98a;
+  --red:#f16c78;
 }
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);
-font-family:Arial,sans-serif}
-header{padding:20px;background:#101a2b;border-bottom:1px solid var(--line)}
-.brand{font-size:21px;font-weight:800;letter-spacing:1px}
-.brand span{color:var(--gold)}
-header p{color:var(--muted);font-size:12px;margin:7px 0 0}
-main{max-width:1100px;margin:auto;padding:18px}
-.card{background:var(--panel);border:1px solid var(--line);
-border-radius:15px;padding:17px;margin-bottom:17px}
-h2{font-size:18px;margin:0 0 15px}
-h3{font-size:15px;margin:0 0 12px}
-label{display:block;color:var(--muted);font-size:12px;margin:12px 0 6px}
-input,select{width:100%;padding:13px;border-radius:9px;
-border:1px solid var(--line);background:#0b1424;color:white;
-font-size:14px;outline:none}
-input:focus,select:focus{border-color:var(--gold)}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-button{border:0;border-radius:9px;padding:12px 15px;
-font-weight:700;cursor:pointer}
-.primary{background:var(--gold);color:#17120a}
-.secondary{background:var(--panel2);color:white;border:1px solid var(--line)}
-.danger{background:#49212a;color:#ffb7bd}
-.success{background:#153c32;color:#9af0c6}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.small{font-size:11px;color:var(--muted);line-height:1.6}
-.status{display:inline-block;padding:5px 9px;border-radius:20px;
-font-size:11px;background:#28354b;color:#d9e5f8}
-.status.published{background:#153c32;color:#9af0c6}
-.status.draft{background:#493a20;color:#f6d58c}
-.flight,.booking{padding:14px 0;border-bottom:1px solid var(--line)}
-.flight:last-child,.booking:last-child{border-bottom:0}
-.flight strong,.booking strong{font-size:14px}
-.details{font-size:12px;color:var(--muted);line-height:1.8;margin-top:7px}
-#message{display:none;padding:12px;border-radius:9px;margin-bottom:15px;
-font-size:13px;line-height:1.5}
-#message.ok{display:block;background:#153c32;color:#a6f3cf}
-#message.error{display:block;background:#49212a;color:#ffc0c5}
-.hidden{display:none}
-.statrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.stat{background:var(--panel2);padding:14px;border-radius:11px}
-.stat b{font-size:23px;display:block;margin-top:7px}
-.stat span{font-size:11px;color:var(--muted)}
-hr{border:0;border-top:1px solid var(--line);margin:16px 0}
-@media(max-width:550px){.grid{grid-template-columns:1fr}
-.statrow{grid-template-columns:1fr 1fr}}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+
+header {
+  padding:20px;
+  background:#101a2b;
+  border-bottom:1px solid var(--line);
+}
+
+.brand {
+  font-size:21px;
+  font-weight:800;
+  letter-spacing:1px;
+}
+
+.brand span { color:var(--gold); }
+
+header p {
+  color:var(--muted);
+  font-size:12px;
+  margin:7px 0 0;
+}
+
+main {
+  max-width:1100px;
+  margin:auto;
+  padding:18px;
+}
+
+.card {
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:15px;
+  padding:17px;
+  margin-bottom:17px;
+}
+
+h2 { font-size:18px; margin:0 0 15px; }
+h3 { font-size:15px; margin:0 0 12px; }
+
+label {
+  display:block;
+  color:var(--muted);
+  font-size:12px;
+  margin:12px 0 6px;
+}
+
+input,select {
+  width:100%;
+  padding:13px;
+  border-radius:9px;
+  border:1px solid var(--line);
+  background:#0b1424;
+  color:white;
+  font-size:16px;
+  outline:none;
+}
+
+input:focus,select:focus {
+  border-color:var(--gold);
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+
+button {
+  border:0;
+  border-radius:9px;
+  padding:12px 15px;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
+}
+
+button:disabled {
+  opacity:.6;
+  cursor:wait;
+}
+
+.primary { background:var(--gold); color:#17120a; }
+.secondary {
+  background:var(--panel2);
+  color:white;
+  border:1px solid var(--line);
+}
+.danger { background:#49212a; color:#ffb7bd; }
+.success { background:#153c32; color:#9af0c6; }
+
+.actions {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:14px;
+}
+
+.small {
+  font-size:11px;
+  color:var(--muted);
+  line-height:1.6;
+}
+
+.status {
+  display:inline-block;
+  padding:5px 9px;
+  border-radius:20px;
+  font-size:11px;
+  background:#28354b;
+  color:#d9e5f8;
+}
+
+.status.published {
+  background:#153c32;
+  color:#9af0c6;
+}
+
+.status.draft {
+  background:#493a20;
+  color:#f6d58c;
+}
+
+.flight,.booking {
+  padding:14px 0;
+  border-bottom:1px solid var(--line);
+}
+
+.flight:last-child,.booking:last-child { border-bottom:0; }
+
+.flight strong,.booking strong { font-size:14px; }
+
+.details {
+  font-size:12px;
+  color:var(--muted);
+  line-height:1.8;
+  margin-top:7px;
+  overflow-wrap:anywhere;
+}
+
+#message {
+  display:none;
+  padding:12px;
+  border-radius:9px;
+  margin-bottom:15px;
+  font-size:13px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+
+#message.ok {
+  display:block;
+  background:#153c32;
+  color:#a6f3cf;
+}
+
+#message.error {
+  display:block;
+  background:#49212a;
+  color:#ffc0c5;
+}
+
+.hidden { display:none !important; }
+
+.statrow {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+}
+
+.stat {
+  background:var(--panel2);
+  padding:14px;
+  border-radius:11px;
+}
+
+.stat b {
+  font-size:23px;
+  display:block;
+  margin-top:7px;
+}
+
+.stat span {
+  font-size:11px;
+  color:var(--muted);
+}
+
+hr {
+  border:0;
+  border-top:1px solid var(--line);
+  margin:16px 0;
+}
+
+@media(max-width:550px) {
+  .grid { grid-template-columns:1fr; }
+  .statrow { grid-template-columns:1fr 1fr; }
+  main { padding:12px; }
+}
 </style>
 </head>
+
 <body>
+
 <header>
   <div class="brand">SKYNEXA <span>AIR</span></div>
   <p>FLIGHT OPERATIONS · ADMINISTRATION</p>
 </header>
 
 <main>
-  <div id="message"></div>
+  <div id="message" role="status" aria-live="polite"></div>
 
   <section class="card" id="login">
     <h2>Administrator access</h2>
-    <p class="small">Enter the ADMIN_API_KEY you configured privately in Render.</p>
-    <label>Admin security key</label>
-    <input id="adminKey" type="password" autocomplete="off"
-      placeholder="Enter your admin key">
+    <p class="small">
+      Enter the ADMIN_API_KEY you configured privately in Render.
+    </p>
+
+    <label for="adminKey">Admin security key</label>
+    <input
+      id="adminKey"
+      type="password"
+      autocomplete="off"
+      placeholder="Enter your admin key"
+    >
+
     <div class="actions">
-      <button class="primary" id="connectBtn">Connect dashboard</button>
+      <button class="primary" id="connectBtn" type="button">
+        Connect dashboard
+      </button>
     </div>
-    <p class="small">Your key is kept in this page's memory and is not saved to browser storage.</p>
+
+    <p class="small">
+      Your key is kept in this page's memory and is not saved to browser storage.
+    </p>
   </section>
 
   <section id="dashboard" class="hidden">
+
     <div class="statrow card">
-      <div class="stat"><span>Flight listings</span><b id="flightCount">0</b></div>
-      <div class="stat"><span>Booking requests</span><b id="bookingCount">0</b></div>
-      <div class="stat"><span>Published flights</span><b id="publishedCount">0</b></div>
+      <div class="stat">
+        <span>Flight listings</span>
+        <b id="flightCount">0</b>
+      </div>
+
+      <div class="stat">
+        <span>Booking requests</span>
+        <b id="bookingCount">0</b>
+      </div>
+
+      <div class="stat">
+        <span>Published flights</span>
+        <b id="publishedCount">0</b>
+      </div>
     </div>
 
     <section class="card">
       <h2 id="formTitle">Add a flight listing</h2>
-      <p class="small">Enter a flight schedule and fare that you are authorized to advertise. These are manually managed listings, not verified airline inventory.</p>
+
+      <p class="small">
+        Enter a flight schedule and fare that you are authorized to advertise.
+        These are manually managed listings, not verified airline inventory.
+      </p>
 
       <form id="flightForm">
         <input type="hidden" id="flightId">
 
         <div class="grid">
+
           <div>
-            <label>Airline / listing operator name</label>
+            <label for="airlineName">Airline / listing operator name</label>
             <input id="airlineName" required placeholder="Example: SkyNexa Air">
           </div>
+
           <div>
-            <label>Flight number / listing reference</label>
+            <label for="flightNumber">Flight number / listing reference</label>
             <input id="flightNumber" required placeholder="Example: SNX101">
           </div>
+
           <div>
-            <label>Origin airport code</label>
+            <label for="origin">Origin airport code</label>
             <input id="origin" required maxlength="3" placeholder="IAH">
           </div>
+
           <div>
-            <label>Destination airport code</label>
+            <label for="destination">Destination airport code</label>
             <input id="destination" required maxlength="3" placeholder="TLV">
           </div>
+
           <div>
-            <label>Origin city</label>
+            <label for="originCity">Origin city</label>
             <input id="originCity" required placeholder="Houston, Texas">
           </div>
+
           <div>
-            <label>Destination city</label>
+            <label for="destinationCity">Destination city</label>
             <input id="destinationCity" required placeholder="Tel Aviv, Israel">
           </div>
+
           <div>
-            <label>Departure date</label>
+            <label for="departureDate">Departure date</label>
             <input id="departureDate" type="date" required>
           </div>
+
           <div>
-            <label>Return date (optional)</label>
+            <label for="returnDate">Return date (optional)</label>
             <input id="returnDate" type="date">
           </div>
+
           <div>
-            <label>Departure time</label>
+            <label for="departureTime">Departure time</label>
             <input id="departureTime" type="time" required>
           </div>
+
           <div>
-            <label>Arrival time</label>
+            <label for="arrivalTime">Arrival time</label>
             <input id="arrivalTime" type="time" required>
           </div>
+
           <div>
-            <label>Cabin class</label>
+            <label for="cabin">Cabin class</label>
             <select id="cabin">
               <option value="economy">Economy</option>
               <option value="premium_economy">Premium Economy</option>
@@ -144,74 +353,137 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
               <option value="first">First Class</option>
             </select>
           </div>
+
           <div>
-            <label>Fare per passenger (USD)</label>
-            <input id="fareUSD" type="number" min="1" step="0.01" required placeholder="2640.76">
+            <label for="fareUSD">Fare per passenger (USD)</label>
+            <input
+              id="fareUSD"
+              type="number"
+              min="1"
+              step="0.01"
+              required
+              placeholder="2640.76"
+            >
           </div>
+
           <div>
-            <label>Listed available seats</label>
-            <input id="seatsAvailable" type="number" min="1" max="500" required value="10">
+            <label for="seatsAvailable">Listed available seats</label>
+            <input
+              id="seatsAvailable"
+              type="number"
+              min="1"
+              max="500"
+              required
+              value="10"
+            >
           </div>
+
           <div>
-            <label>Listing status</label>
+            <label for="status">Listing status</label>
             <select id="status">
               <option value="draft">Save as draft</option>
               <option value="published">Publish listing</option>
             </select>
           </div>
+
         </div>
 
         <div class="actions">
-          <button class="primary" type="submit" id="saveBtn">Save flight listing</button>
-          <button class="secondary hidden" type="button" id="cancelEdit">Cancel edit</button>
-          <button class="secondary" type="reset">Clear form</button>
+          <button class="primary" type="submit" id="saveBtn">
+            Save flight listing
+          </button>
+
+          <button class="secondary hidden" type="button" id="cancelEdit">
+            Cancel edit
+          </button>
+
+          <button class="secondary" type="reset">
+            Clear form
+          </button>
         </div>
       </form>
     </section>
 
     <section class="card">
       <h2>Manage flight listings</h2>
-      <div id="flightList"><p class="small">Loading listings...</p></div>
-      <button class="secondary" id="refreshFlights">Refresh flights</button>
+      <div id="flightList">
+        <p class="small">Loading listings...</p>
+      </div>
+      <button class="secondary" id="refreshFlights" type="button">
+        Refresh flights
+      </button>
     </section>
 
     <section class="card">
       <h2>Customer booking requests</h2>
-      <p class="small">Requests are not confirmed airline reservations or tickets.</p>
-      <div id="bookingList"><p class="small">Loading requests...</p></div>
-      <button class="secondary" id="refreshBookings">Refresh bookings</button>
+
+      <p class="small">
+        Requests are not confirmed airline reservations or tickets.
+      </p>
+
+      <div id="bookingList">
+        <p class="small">Loading requests...</p>
+      </div>
+
+      <button class="secondary" id="refreshBookings" type="button">
+        Refresh bookings
+      </button>
     </section>
 
     <div class="actions">
-      <button class="secondary" id="logoutBtn">Disconnect admin</button>
+      <button class="secondary" id="logoutBtn" type="button">
+        Disconnect admin
+      </button>
     </div>
+
   </section>
 </main>
 
 <script>
+"use strict";
+
 let adminKey = "";
 
 const $ = id => document.getElementById(id);
 
-function showMessage(message, type="ok") {
+function showMessage(message, type = "ok") {
   const box = $("message");
-  box.textContent = message;
+
+  box.textContent = String(message);
   box.className = type;
   box.style.display = "block";
-  window.scrollTo({top:0,behavior:"smooth"});
+
+  // Simple Safari-compatible scrolling.
+  window.scrollTo(0, 0);
 }
 
-async function api(url, options={}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type":"application/json",
-      "x-admin-key":adminKey,
-      ...(options.headers || {})
-    }
-  });
+async function api(url, options = {}) {
+  let response;
 
-  const result = await response.json();
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        "Content-Type": "application/json",
+        "x-admin-key": adminKey
+      }
+    });
+  } catch (error) {
+    throw new Error(
+      "Unable to contact the server. Check your connection and try again."
+    );
+  }
+
+  let result;
+
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error(
+      "The server returned an invalid response. Check the Render deployment."
+    );
+  }
 
   if (!response.ok) {
     throw new Error(result.error || "Request failed.");
@@ -224,26 +496,47 @@ async function connect() {
   adminKey = $("adminKey").value.trim();
 
   if (!adminKey) {
-    return showMessage("Enter your administrator key.", "error");
+    showMessage("Enter your administrator key.", "error");
+    return;
   }
+
+  const button = $("connectBtn");
+  button.disabled = true;
+  button.textContent = "Connecting...";
 
   try {
     await api("/api/admin/flights");
+
     $("login").classList.add("hidden");
     $("dashboard").classList.remove("hidden");
+
     await refreshAll();
+
     showMessage("Administrator dashboard connected.");
   } catch (error) {
     adminKey = "";
     showMessage(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Connect dashboard";
   }
 }
 
 $("connectBtn").addEventListener("click", connect);
 
+$("adminKey").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    connect();
+  }
+});
+
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
   })[char]);
 }
 
@@ -252,11 +545,13 @@ async function refreshFlights() {
   const flights = result.flights || [];
 
   $("flightCount").textContent = flights.length;
+
   $("publishedCount").textContent =
     flights.filter(f => f.status === "published").length;
 
   if (!flights.length) {
-    $("flightList").innerHTML = '<p class="small">No flight listings yet. Add your first listing above.</p>';
+    $("flightList").innerHTML =
+      '<p class="small">No flight listings yet. Add your first listing above.</p>';
     return;
   }
 
@@ -266,8 +561,9 @@ async function refreshFlights() {
         <strong>${escapeHTML(f.airlineName)} · ${escapeHTML(f.flightNumber)}</strong>
         <span class="status ${escapeHTML(f.status)}">${escapeHTML(f.status)}</span>
       </div>
+
       <div class="details">
-        ${escapeHTML(f.originCity)} (${escapeHTML(f.origin)}) → 
+        ${escapeHTML(f.originCity)} (${escapeHTML(f.origin)}) →
         ${escapeHTML(f.destinationCity)} (${escapeHTML(f.destination)})<br>
         Departure: ${escapeHTML(f.departureDate)} at ${escapeHTML(f.departureTime)}<br>
         Return: ${escapeHTML(f.returnDate || "One-way listing")}<br>
@@ -275,13 +571,24 @@ async function refreshFlights() {
         Fare: $${Number(f.fareUSD).toFixed(2)} per passenger<br>
         Listed seats: ${escapeHTML(f.seatsAvailable)}
       </div>
+
       <div class="actions">
-        <button class="secondary" data-edit="${escapeHTML(f.id)}">Edit</button>
-        <button class="secondary" data-toggle="${escapeHTML(f.id)}"
-          data-status="${f.status === "published" ? "draft" : "published"}">
+        <button class="secondary" type="button" data-edit="${escapeHTML(f.id)}">
+          Edit
+        </button>
+
+        <button
+          class="secondary"
+          type="button"
+          data-toggle="${escapeHTML(f.id)}"
+          data-status="${f.status === "published" ? "draft" : "published"}"
+        >
           ${f.status === "published" ? "Unpublish" : "Publish"}
         </button>
-        <button class="danger" data-delete="${escapeHTML(f.id)}">Delete</button>
+
+        <button class="danger" type="button" data-delete="${escapeHTML(f.id)}">
+          Delete
+        </button>
       </div>
     </div>
   `).join("");
@@ -294,13 +601,15 @@ async function refreshBookings() {
   $("bookingCount").textContent = bookings.length;
 
   if (!bookings.length) {
-    $("bookingList").innerHTML = '<p class="small">No customer booking requests yet.</p>';
+    $("bookingList").innerHTML =
+      '<p class="small">No customer booking requests yet.</p>';
     return;
   }
 
   $("bookingList").innerHTML = bookings.map(b => `
     <div class="booking">
       <strong>${escapeHTML(b.reference)}</strong>
+
       <div class="details">
         Customer: ${escapeHTML(b.email)}<br>
         Passengers: ${escapeHTML(b.passengers)}<br>
@@ -308,17 +617,30 @@ async function refreshBookings() {
         Status: ${escapeHTML(b.status)}<br>
         Created: ${escapeHTML(b.createdAt)}
       </div>
+
       <label>Update request status</label>
+
       <select data-booking-status="${escapeHTML(b.id)}">
         ${[
           "REQUESTED_NOT_TICKETED",
           "UNDER_REVIEW",
           "CANCELLED",
           "TICKETED_EXTERNALLY"
-        ].map(s => `<option value="${s}" ${b.status===s?"selected":""}>${s}</option>`).join("")}
+        ].map(s => `
+          <option value="${s}" ${b.status === s ? "selected" : ""}>
+            ${s}
+          </option>
+        `).join("")}
       </select>
+
       <div class="actions">
-        <button class="success" data-update-booking="${escapeHTML(b.id)}">Update status</button>
+        <button
+          class="success"
+          type="button"
+          data-update-booking="${escapeHTML(b.id)}"
+        >
+          Update status
+        </button>
       </div>
     </div>
   `).join("");
@@ -335,36 +657,40 @@ $("flightForm").addEventListener("submit", async event => {
   const id = $("flightId").value;
 
   const flight = {
-    airlineName:$("airlineName").value.trim(),
-    flightNumber:$("flightNumber").value.trim(),
-    origin:$("origin").value.trim().toUpperCase(),
-    destination:$("destination").value.trim().toUpperCase(),
-    originCity:$("originCity").value.trim(),
-    destinationCity:$("destinationCity").value.trim(),
-    departureDate:$("departureDate").value,
-    returnDate:$("returnDate").value || null,
-    departureTime:$("departureTime").value,
-    arrivalTime:$("arrivalTime").value,
-    cabin:$("cabin").value,
-    fareUSD:Number($("fareUSD").value),
-    seatsAvailable:Number($("seatsAvailable").value),
-    status:$("status").value
+    airlineName: $("airlineName").value.trim(),
+    flightNumber: $("flightNumber").value.trim(),
+    origin: $("origin").value.trim().toUpperCase(),
+    destination: $("destination").value.trim().toUpperCase(),
+    originCity: $("originCity").value.trim(),
+    destinationCity: $("destinationCity").value.trim(),
+    departureDate: $("departureDate").value,
+    returnDate: $("returnDate").value || null,
+    departureTime: $("departureTime").value,
+    arrivalTime: $("arrivalTime").value,
+    cabin: $("cabin").value,
+    fareUSD: Number($("fareUSD").value),
+    seatsAvailable: Number($("seatsAvailable").value),
+    status: $("status").value
   };
 
   try {
     const result = await api(
-      id ? "/api/admin/flights/" + encodeURIComponent(id) : "/api/admin/flights",
+      id
+        ? "/api/admin/flights/" + encodeURIComponent(id)
+        : "/api/admin/flights",
       {
-        method:id ? "PUT" : "POST",
-        body:JSON.stringify(flight)
+        method: id ? "PUT" : "POST",
+        body: JSON.stringify(flight)
       }
     );
 
     showMessage(id ? "Flight listing updated." : "Flight listing saved.");
+
     resetForm();
     await refreshFlights();
-  } catch(error) {
-    showMessage(error.message,"error");
+
+  } catch (error) {
+    showMessage(error.message, "error");
   }
 });
 
@@ -378,24 +704,44 @@ function resetForm() {
 
 $("cancelEdit").addEventListener("click", resetForm);
 
+$("flightForm").addEventListener("reset", () => {
+  $("flightId").value = "";
+});
+
 $("flightList").addEventListener("click", async event => {
-  const editId = event.target.dataset.edit;
-  const toggleId = event.target.dataset.toggle;
-  const deleteId = event.target.dataset.delete;
+  const button = event.target.closest("button");
+  if (!button) return;
+
+  const editId = button.dataset.edit;
+  const toggleId = button.dataset.toggle;
+  const deleteId = button.dataset.delete;
 
   try {
     if (editId) {
       const result = await api("/api/admin/flights");
       const flight = result.flights.find(f => f.id === editId);
-      if (!flight) throw new Error("Flight not found.");
+
+      if (!flight) {
+        throw new Error("Flight not found.");
+      }
 
       $("flightId").value = flight.id;
 
       const fields = [
-        "airlineName","flightNumber","origin","destination",
-        "originCity","destinationCity","departureDate","returnDate",
-        "departureTime","arrivalTime","cabin","fareUSD",
-        "seatsAvailable","status"
+        "airlineName",
+        "flightNumber",
+        "origin",
+        "destination",
+        "originCity",
+        "destinationCity",
+        "departureDate",
+        "returnDate",
+        "departureTime",
+        "arrivalTime",
+        "cabin",
+        "fareUSD",
+        "seatsAvailable",
+        "status"
       ];
 
       fields.forEach(field => {
@@ -405,14 +751,21 @@ $("flightList").addEventListener("click", async event => {
       $("formTitle").textContent = "Edit flight listing";
       $("saveBtn").textContent = "Update flight listing";
       $("cancelEdit").classList.remove("hidden");
-      window.scrollTo({top:0,behavior:"smooth"});
+
+      window.scrollTo(0, 0);
     }
 
     if (toggleId) {
-      await api("/api/admin/flights/" + encodeURIComponent(toggleId), {
-        method:"PUT",
-        body:JSON.stringify({status:event.target.dataset.status})
-      });
+      await api(
+        "/api/admin/flights/" + encodeURIComponent(toggleId),
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            status: button.dataset.status
+          })
+        }
+      );
+
       showMessage("Flight listing status updated.");
       await refreshFlights();
     }
@@ -420,56 +773,84 @@ $("flightList").addEventListener("click", async event => {
     if (deleteId) {
       if (!confirm("Delete this flight listing?")) return;
 
-      await api("/api/admin/flights/" + encodeURIComponent(deleteId), {
-        method:"DELETE"
-      });
+      await api(
+        "/api/admin/flights/" + encodeURIComponent(deleteId),
+        {
+          method: "DELETE"
+        }
+      );
 
       showMessage("Flight listing deleted.");
       await refreshFlights();
     }
-  } catch(error) {
-    showMessage(error.message,"error");
+
+  } catch (error) {
+    showMessage(error.message, "error");
   }
 });
 
 $("bookingList").addEventListener("click", async event => {
-  const id = event.target.dataset.updateBooking;
+  const button = event.target.closest("button");
+  if (!button) return;
+
+  const id = button.dataset.updateBooking;
   if (!id) return;
 
   try {
     const select = document.querySelector(
-      `[data-booking-status="${CSS.escape(id)}"]`
+      `[data-booking-status="${id}"]`
     );
 
-    await api("/api/admin/bookings/" + encodeURIComponent(id) + "/status", {
-      method:"PATCH",
-      body:JSON.stringify({status:select.value})
-    });
+    if (!select) {
+      throw new Error("Booking status selector not found.");
+    }
+
+    await api(
+      "/api/admin/bookings/" + encodeURIComponent(id) + "/status",
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: select.value
+        })
+      }
+    );
 
     showMessage("Booking request status updated.");
     await refreshBookings();
-  } catch(error) {
-    showMessage(error.message,"error");
+
+  } catch (error) {
+    showMessage(error.message, "error");
   }
 });
 
 $("refreshFlights").addEventListener("click", async () => {
-  try { await refreshFlights(); showMessage("Flight listings refreshed."); }
-  catch(error) { showMessage(error.message,"error"); }
+  try {
+    await refreshFlights();
+    showMessage("Flight listings refreshed.");
+  } catch (error) {
+    showMessage(error.message, "error");
+  }
 });
 
 $("refreshBookings").addEventListener("click", async () => {
-  try { await refreshBookings(); showMessage("Booking requests refreshed."); }
-  catch(error) { showMessage(error.message,"error"); }
+  try {
+    await refreshBookings();
+    showMessage("Booking requests refreshed.");
+  } catch (error) {
+    showMessage(error.message, "error");
+  }
 });
 
 $("logoutBtn").addEventListener("click", () => {
   adminKey = "";
   $("adminKey").value = "";
+
   $("dashboard").classList.add("hidden");
   $("login").classList.remove("hidden");
+
   showMessage("Admin dashboard disconnected.");
 });
 </script>
+
 </body>
 </html>
