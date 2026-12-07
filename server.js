@@ -3,74 +3,44 @@ require("dotenv").config();
 
 const express = require("express");
 const crypto = require("crypto");
+const fs = require("fs");
 const path = require("path");
 
 const app = express();
 const PORT = process.env.PORT || 10000;
 
-const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY || "";
+const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
 const DUFFEL_ACCESS_TOKEN = process.env.DUFFEL_ACCESS_TOKEN || "";
 
 const MIN_HOUSTON_ISRAEL_FARE_USD = 2640.76;
 const RATE_API = "https://open.er-api.com/v6/latest/USD";
 
-app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const DATA_FILE = path.join(DATA_DIR, "skynexa-data.json");
+
+app.use(express.json({ limit: "2mb" }));
+
+// --------------------------------------------------
+// CURRENCY SETTINGS
+// --------------------------------------------------
 
 const CURRENCIES = {
-  US: "USD",
-  NG: "NGN",
-  GB: "GBP",
-  IL: "ILS",
-  CA: "CAD",
-  AU: "AUD",
-  EU: "EUR",
-  FR: "EUR",
-  DE: "EUR",
-  IT: "EUR",
-  ES: "EUR",
-  NL: "EUR",
-  IE: "EUR",
-  GH: "GHS",
-  ZA: "ZAR",
-  KE: "KES",
-  UG: "UGX",
-  IN: "INR",
-  AE: "AED",
-  SA: "SAR",
-  CH: "CHF",
-  JP: "JPY",
-  CN: "CNY",
-  BR: "BRL",
-  MX: "MXN",
-  SG: "SGD",
-  NZ: "NZD",
-  TR: "TRY"
+  US: "USD", NG: "NGN", GB: "GBP", IL: "ILS",
+  CA: "CAD", AU: "AUD", EU: "EUR", FR: "EUR",
+  DE: "EUR", IT: "EUR", ES: "EUR", NL: "EUR",
+  IE: "EUR", GH: "GHS", ZA: "ZAR", KE: "KES",
+  UG: "UGX", IN: "INR", AE: "AED", SA: "SAR",
+  CH: "CHF", JP: "JPY", CN: "CNY", BR: "BRL",
+  MX: "MXN", SG: "SGD", NZ: "NZD", TR: "TRY"
 };
 
 const CURRENCY_SYMBOLS = {
-  USD: "$",
-  NGN: "₦",
-  GBP: "£",
-  EUR: "€",
-  ILS: "₪",
-  CAD: "CA$",
-  AUD: "A$",
-  GHS: "GH₵",
-  ZAR: "R",
-  KES: "KSh",
-  UGX: "USh",
-  INR: "₹",
-  AED: "د.إ",
-  SAR: "﷼",
-  CHF: "CHF",
-  JPY: "¥",
-  CNY: "¥",
-  BRL: "R$",
-  MXN: "MX$",
-  SGD: "S$",
-  NZD: "NZ$",
-  TRY: "₺"
+  USD: "$", NGN: "₦", GBP: "£", EUR: "€",
+  ILS: "₪", CAD: "CA$", AUD: "A$", GHS: "GH₵",
+  ZAR: "R", KES: "KSh", UGX: "USh", INR: "₹",
+  AED: "د.إ", SAR: "﷼", CHF: "CHF", JPY: "¥",
+  CNY: "¥", BRL: "R$", MXN: "MX$", SGD: "S$",
+  NZD: "NZ$", TRY: "₺"
 };
 
 const ISRAEL_AIRPORTS = ["TLV", "ETM", "HFA"];
@@ -119,7 +89,123 @@ function calculateFare({
   };
 }
 
-// Get exchange rates from USD.
+function getCountryCode(req) {
+  return (
+    req.headers["cf-ipcountry"] ||
+    req.headers["x-vercel-ip-country"] ||
+    req.headers["x-country-code"] ||
+    "NG"
+  ).toUpperCase();
+}
+
+function getCustomerCurrency(req) {
+  const country = getCountryCode(req);
+  return CURRENCIES[country] || "USD";
+}
+
+function formatMoney(amount, currency) {
+  return new Intl.NumberFormat("en", {
+    style: "currency",
+    currency
+  }).format(amount);
+}
+
+// --------------------------------------------------
+// DATA STORAGE
+// --------------------------------------------------
+
+function ensureDataFile() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+
+  if (!fs.existsSync(DATA_FILE)) {
+    fs.writeFileSync(
+      DATA_FILE,
+      JSON.stringify({ flights: [], bookings: [] }, null, 2)
+    );
+  }
+}
+
+function readData() {
+  ensureDataFile();
+
+  try {
+    const data = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+
+    return {
+      flights: Array.isArray(data.flights) ? data.flights : [],
+      bookings: Array.isArray(data.bookings) ? data.bookings : []
+    };
+  } catch (error) {
+    console.error("Data file read error:", error);
+    return { flights: [], bookings: [] };
+  }
+}
+
+function writeData(data) {
+  ensureDataFile();
+
+  const temporaryFile = DATA_FILE + ".tmp";
+
+  fs.writeFileSync(
+    temporaryFile,
+    JSON.stringify(data, null, 2)
+  );
+
+  fs.renameSync(temporaryFile, DATA_FILE);
+}
+
+ensureDataFile();
+
+// --------------------------------------------------
+// ADMIN SECURITY
+// --------------------------------------------------
+
+function requireAdmin(req, res, next) {
+  if (!ADMIN_API_KEY) {
+    return res.status(503).json({
+      success: false,
+      error: "Admin access is not configured. Add ADMIN_API_KEY in Render."
+    });
+  }
+
+  const suppliedKey = req.headers["x-admin-key"];
+
+  if (
+    typeof suppliedKey !== "string" ||
+    suppliedKey.length !== ADMIN_API_KEY.length ||
+    !crypto.timingSafeEqual(
+      Buffer.from(suppliedKey),
+      Buffer.from(ADMIN_API_KEY)
+    )
+  ) {
+    return res.status(401).json({
+      success: false,
+      error: "Admin authorization failed."
+    });
+  }
+
+  next();
+}
+
+// --------------------------------------------------
+// HEALTH CHECK
+// --------------------------------------------------
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "online",
+    service: "SkyNexa Air",
+    flightSystem: "SkyNexa managed listings",
+    message: "Flight listing server is running"
+  });
+});
+
+// --------------------------------------------------
+// CURRENCY API
+// --------------------------------------------------
+
 let cachedRates = null;
 let ratesUpdatedAt = 0;
 
@@ -148,61 +234,25 @@ async function getExchangeRates() {
   return cachedRates;
 }
 
-function getCountryCode(req) {
-  return (
-    req.headers["cf-ipcountry"] ||
-    req.headers["x-vercel-ip-country"] ||
-    req.headers["x-country-code"] ||
-    "US"
-  ).toUpperCase();
-}
-
-function getCustomerCurrency(req) {
-  const country = getCountryCode(req);
-  return CURRENCIES[country] || "USD";
-}
-
-function formatMoney(amount, currency) {
-  return new Intl.NumberFormat("en", {
-    style: "currency",
-    currency
-  }).format(amount);
-}
-
-// Health check.
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "online",
-    service: "SkyNexa Air",
-    message: "Flight booking server is running"
-  });
-});
-
-// Automatic country and currency detection.
 app.get("/api/currency/location", (req, res) => {
   const country = getCountryCode(req);
+  const currency = CURRENCIES[country] || "USD";
 
   res.json({
     success: true,
     country,
-    currency: CURRENCIES[country] || "USD",
-    symbol: CURRENCY_SYMBOLS[CURRENCIES[country]] || "$"
+    currency,
+    symbol: CURRENCY_SYMBOLS[currency] || "$"
   });
 });
 
-// Supported currencies.
 app.get("/api/currency/supported", (req, res) => {
-  const currencies = [
-    ...new Set(Object.values(CURRENCIES))
-  ];
-
   res.json({
     success: true,
-    currencies
+    currencies: [...new Set(Object.values(CURRENCIES))]
   });
 });
 
-// Convert USD into the customer's chosen currency.
 app.get("/api/currency/convert", async (req, res) => {
   try {
     const amount = Number(req.query.amount || 1);
@@ -211,9 +261,7 @@ app.get("/api/currency/convert", async (req, res) => {
     ).toUpperCase();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({
-        error: "Invalid amount."
-      });
+      return res.status(400).json({ error: "Invalid amount." });
     }
 
     const rates = await getExchangeRates();
@@ -238,22 +286,406 @@ app.get("/api/currency/convert", async (req, res) => {
       formattedAmount: formatMoney(converted, currency),
       rateTimestamp: new Date(ratesUpdatedAt).toISOString()
     });
-
   } catch (error) {
     console.error("Currency conversion error:", error);
+
     res.status(503).json({
       error: "Currency conversion is temporarily unavailable."
     });
   }
 });
 
-// Flight search.
+// --------------------------------------------------
+// PUBLIC FLIGHT LISTINGS
+// These are SkyNexa-managed listings, not verified
+// live airline inventory.
+// --------------------------------------------------
+
+app.get("/api/flights", (req, res) => {
+  const data = readData();
+
+  const flights = data.flights.filter(
+    flight => flight.status === "published"
+  );
+
+  res.json({
+    success: true,
+    source: "SkyNexa-managed listings",
+    verifiedAirlineInventory: false,
+    flights
+  });
+});
+
+app.get("/api/flights/listings", (req, res) => {
+  const data = readData();
+
+  res.json({
+    success: true,
+    source: "SkyNexa-managed listings",
+    verifiedAirlineInventory: false,
+    flights: data.flights.filter(
+      flight => flight.status === "published"
+    )
+  });
+});
+
+// --------------------------------------------------
+// CUSTOMER BOOKING REQUESTS
+// A request is not a confirmed airline reservation.
+// --------------------------------------------------
+
+app.post("/api/bookings", (req, res) => {
+  try {
+    const {
+      flightId,
+      name,
+      email,
+      phone,
+      passengers = 1,
+      notes = ""
+    } = req.body;
+
+    if (!flightId || !name || !email || !phone) {
+      return res.status(400).json({
+        success: false,
+        error: "Flight, name, email and phone are required."
+      });
+    }
+
+    const count = Number(passengers);
+
+    if (!Number.isInteger(count) || count < 1 || count > 9) {
+      return res.status(400).json({
+        success: false,
+        error: "Passenger count must be between 1 and 9."
+      });
+    }
+
+    const data = readData();
+
+    const flight = data.flights.find(
+      item =>
+        item.id === String(flightId) &&
+        item.status === "published"
+    );
+
+    if (!flight) {
+      return res.status(404).json({
+        success: false,
+        error: "This flight listing is unavailable."
+      });
+    }
+
+    const booking = {
+      id: crypto.randomUUID(),
+      reference: "SNX-" + crypto.randomBytes(4).toString("hex").toUpperCase(),
+      flightId: flight.id,
+      flight,
+      customer: {
+        name: String(name).trim(),
+        email: String(email).trim(),
+        phone: String(phone).trim()
+      },
+      passengers: count,
+      notes: String(notes).trim(),
+      status: "pending",
+      paymentStatus: "not_paid",
+      createdAt: new Date().toISOString()
+    };
+
+    data.bookings.unshift(booking);
+    writeData(data);
+
+    res.status(201).json({
+      success: true,
+      message: "Your booking request has been received. It is not yet a confirmed ticket.",
+      booking: {
+        reference: booking.reference,
+        status: booking.status
+      }
+    });
+  } catch (error) {
+    console.error("Booking request error:", error);
+
+    res.status(500).json({
+      success: false,
+      error: "Unable to submit booking request."
+    });
+  }
+});
+
+// --------------------------------------------------
+// ADMIN: FLIGHT MANAGEMENT
+// --------------------------------------------------
+
+app.get("/api/admin/flights", requireAdmin, (req, res) => {
+  const data = readData();
+
+  res.json({
+    success: true,
+    flights: data.flights
+  });
+});
+
+app.post("/api/admin/flights", requireAdmin, (req, res) => {
+  try {
+    const {
+      airline,
+      flightNumber,
+      origin,
+      destination,
+      departureDate,
+      departureTime,
+      arrivalTime,
+      price,
+      currency = "USD",
+      status = "published"
+    } = req.body;
+
+    if (
+      !airline ||
+      !flightNumber ||
+      !origin ||
+      !destination ||
+      !departureDate ||
+      price === undefined
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Complete all required flight details."
+      });
+    }
+
+    const amount = Number(price);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter a valid flight price."
+      });
+    }
+
+    const allowedStatuses = ["published", "draft", "cancelled"];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid flight status."
+      });
+    }
+
+    const data = readData();
+
+    const flight = {
+      id: crypto.randomUUID(),
+      airline: String(airline).trim(),
+      flightNumber: String(flightNumber).trim(),
+      origin: String(origin).trim().toUpperCase(),
+      destination: String(destination).trim().toUpperCase(),
+      departureDate: String(departureDate),
+      departureTime: String(departureTime || ""),
+      arrivalTime: String(arrivalTime || ""),
+      price: Number(amount.toFixed(2)),
+      currency: String(currency).toUpperCase(),
+      status,
+      source: "SkyNexa-managed listing",
+      verifiedAirlineInventory: false,
+      createdAt: new Date().toISOString()
+    };
+
+    data.flights.unshift(flight);
+    writeData(data);
+
+    res.status(201).json({
+      success: true,
+      message: "Flight listing created.",
+      flight
+    });
+  } catch (error) {
+    console.error("Create flight error:", error);
+
+    res.status(500).json({
+      success: false,
+      error: "Unable to create flight listing."
+    });
+  }
+});
+
+app.put("/api/admin/flights/:id", requireAdmin, (req, res) => {
+  try {
+    const data = readData();
+
+    const index = data.flights.findIndex(
+      flight => flight.id === req.params.id
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        success: false,
+        error: "Flight listing not found."
+      });
+    }
+
+    const updates = req.body;
+
+    const allowedFields = [
+      "airline",
+      "flightNumber",
+      "origin",
+      "destination",
+      "departureDate",
+      "departureTime",
+      "arrivalTime",
+      "price",
+      "currency",
+      "status"
+    ];
+
+    for (const field of allowedFields) {
+      if (updates[field] !== undefined) {
+        data.flights[index][field] = updates[field];
+      }
+    }
+
+    if (updates.price !== undefined) {
+      const price = Number(updates.price);
+
+      if (!Number.isFinite(price) || price <= 0) {
+        return res.status(400).json({
+          success: false,
+          error: "Enter a valid flight price."
+        });
+      }
+
+      data.flights[index].price = Number(price.toFixed(2));
+    }
+
+    if (
+      updates.status !== undefined &&
+      !["published", "draft", "cancelled"].includes(updates.status)
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid flight status."
+      });
+    }
+
+    if (updates.origin !== undefined) {
+      data.flights[index].origin = String(updates.origin).toUpperCase();
+    }
+
+    if (updates.destination !== undefined) {
+      data.flights[index].destination = String(updates.destination).toUpperCase();
+    }
+
+    writeData(data);
+
+    res.json({
+      success: true,
+      message: "Flight listing updated.",
+      flight: data.flights[index]
+    });
+  } catch (error) {
+    console.error("Update flight error:", error);
+
+    res.status(500).json({
+      success: false,
+      error: "Unable to update flight listing."
+    });
+  }
+});
+
+app.delete("/api/admin/flights/:id", requireAdmin, (req, res) => {
+  const data = readData();
+
+  const originalLength = data.flights.length;
+
+  data.flights = data.flights.filter(
+    flight => flight.id !== req.params.id
+  );
+
+  if (data.flights.length === originalLength) {
+    return res.status(404).json({
+      success: false,
+      error: "Flight listing not found."
+    });
+  }
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: "Flight listing deleted."
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: CUSTOMER BOOKING REQUESTS
+// --------------------------------------------------
+
+app.get("/api/admin/bookings", requireAdmin, (req, res) => {
+  const data = readData();
+
+  res.json({
+    success: true,
+    bookings: data.bookings
+  });
+});
+
+app.patch("/api/admin/bookings/:id/status", requireAdmin, (req, res) => {
+  const allowedStatuses = [
+    "pending",
+    "under_review",
+    "approved",
+    "rejected",
+    "cancelled"
+  ];
+
+  const status = String(req.body.status || "");
+
+  if (!allowedStatuses.includes(status)) {
+    return res.status(400).json({
+      success: false,
+      error: "Invalid booking status."
+    });
+  }
+
+  const data = readData();
+
+  const booking = data.bookings.find(
+    item => item.id === req.params.id
+  );
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      error: "Booking request not found."
+    });
+  }
+
+  booking.status = status;
+  booking.updatedAt = new Date().toISOString();
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: "Booking request status updated.",
+    booking
+  });
+});
+
+// --------------------------------------------------
+// OPTIONAL DUFFEL LIVE FLIGHT SEARCH
+// Requires DUFFEL_ACCESS_TOKEN in Render.
+// --------------------------------------------------
+
 app.post("/api/flights/search", async (req, res) => {
   try {
     if (!DUFFEL_ACCESS_TOKEN) {
       return res.status(503).json({
-        error: "Live flight search is not enabled yet.",
-        message: "Duffel API access is required."
+        error: "Live flight search is not enabled.",
+        message: "A Duffel API access token is required."
       });
     }
 
@@ -329,7 +761,6 @@ app.post("/api/flights/search", async (req, res) => {
     }
 
     const offers = result.data?.offers || [];
-
     const rates = await getExchangeRates();
     const customerCurrency = getCustomerCurrency(req);
     const exchangeRate = rates[customerCurrency];
@@ -338,31 +769,30 @@ app.post("/api/flights/search", async (req, res) => {
       const originalTotal = Number(offer.total_amount);
       const originalCurrency = offer.total_currency;
 
-      // Only enforce the USD minimum when supplier currency is USD.
-      let totalUSD = originalTotal;
-
-      if (originalCurrency === "USD") {
-        const fare = calculateFare({
-          origin,
-          destination,
-          supplierFareUSD: originalTotal / count,
-          passengers: count
-        });
-
-        totalUSD = fare.totalUSD;
-      }
-
-      const usdRate = rates[originalCurrency];
-
-      if (!usdRate || !exchangeRate) {
+      if (!Number.isFinite(originalTotal) || !rates[originalCurrency]) {
         return {
           ...offer,
           currencyConversionAvailable: false
         };
       }
 
-      const normalizedUSD = totalUSD / usdRate;
-      const localTotal = normalizedUSD * exchangeRate;
+      // Convert supplier total to USD first.
+      let totalUSD = originalTotal / rates[originalCurrency];
+
+      // Apply the user-defined minimum to Houston-Israel fares.
+      if (isHoustonToIsrael(origin, destination)) {
+        const minimumFare = MIN_HOUSTON_ISRAEL_FARE_USD * count;
+        totalUSD = Math.max(totalUSD, minimumFare);
+      }
+
+      if (!exchangeRate) {
+        return {
+          ...offer,
+          currencyConversionAvailable: false
+        };
+      }
+
+      const localTotal = totalUSD * exchangeRate;
 
       return {
         ...offer,
@@ -373,7 +803,7 @@ app.post("/api/flights/search", async (req, res) => {
         originalSupplierTotal: originalTotal,
         minimumApplied:
           isHoustonToIsrael(origin, destination) &&
-          originalCurrency === "USD"
+          totalUSD >= MIN_HOUSTON_ISRAEL_FARE_USD * count
       };
     });
 
@@ -383,205 +813,53 @@ app.post("/api/flights/search", async (req, res) => {
       displayCurrency: customerCurrency,
       offers: formattedOffers
     });
-
   } catch (error) {
     console.error("Flight search error:", error);
+
     res.status(500).json({
       error: "Unable to search flights."
     });
   }
 });
 
-// Paystack test checkout.
-app.post("/api/payments/initialize", async (req, res) => {
-  try {
-    if (!PAYSTACK_SECRET_KEY.startsWith("sk_test_")) {
-      return res.status(503).json({
-        error: "Paystack test secret key is required."
-      });
-    }
+// --------------------------------------------------
+// PAYMENTS
+// Disabled until real airline ticket fulfilment
+// and booking confirmation are connected.
+// --------------------------------------------------
 
-    const {
-      email,
-      origin,
-      destination,
-      passengers,
-      supplierFareUSD
-    } = req.body;
-
-    if (!email || !origin || !destination || supplierFareUSD === undefined) {
-      return res.status(400).json({
-        error: "Booking and email information are required."
-      });
-    }
-
-    const fare = calculateFare({
-      origin,
-      destination,
-      supplierFareUSD,
-      passengers
-    });
-
-    // Paystack NGN checkout.
-    const rates = await getExchangeRates();
-    const ngnRate = rates.NGN;
-
-    if (!ngnRate) {
-      return res.status(503).json({
-        error: "NGN exchange rate unavailable."
-      });
-    }
-
-    const amountNaira = fare.totalUSD * ngnRate;
-    const amountKobo = Math.round(amountNaira * 100);
-
-    const reference =
-      "SKYNEXA_" + crypto.randomBytes(12).toString("hex");
-
-    const response = await fetch(
-      "https://api.paystack.co/transaction/initialize",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          email,
-          amount: amountKobo,
-          reference,
-          currency: "NGN",
-          metadata: {
-            service: "SkyNexa Air",
-            origin: fare.origin,
-            destination: fare.destination,
-            passengers: fare.passengers,
-            fareUSD: fare.totalUSD,
-            minimumApplied: fare.minimumApplied,
-            exchangeRateUSDToNGN: ngnRate
-          }
-        })
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok || !result.status) {
-      return res.status(400).json({
-        error: "Paystack payment initialization failed.",
-        details: result
-      });
-    }
-
-    res.json({
-      success: true,
-      reference,
-      authorization_url: result.data.authorization_url,
-      fareUSD: fare.totalUSD,
-      paymentCurrency: "NGN",
-      paymentAmount: Number(amountNaira.toFixed(2))
-    });
-
-  } catch (error) {
-    console.error("Payment initialization error:", error);
-    res.status(500).json({
-      error: "Unable to initialize payment."
-    });
-  }
+app.post("/api/payments/initialize", (req, res) => {
+  res.status(409).json({
+    success: false,
+    error: "Flight payments are temporarily unavailable.",
+    message: "A confirmed airline booking and ticketing process must be connected before payment can be accepted."
+  });
 });
 
-// Verify Paystack payment.
-app.get("/api/payments/verify/:reference", async (req, res) => {
-  try {
-    if (!PAYSTACK_SECRET_KEY.startsWith("sk_test_")) {
-      return res.status(503).json({
-        error: "Paystack test key is required."
-      });
-    }
-
-    const response = await fetch(
-      `https://api.paystack.co/transaction/verify/${encodeURIComponent(req.params.reference)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`
-        }
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok || !result.status) {
-      return res.status(400).json({
-        success: false,
-        error: "Payment verification failed."
-      });
-    }
-
-    res.json({
-      success: true,
-      reference: result.data.reference,
-      paymentStatus: result.data.status,
-      amount: result.data.amount / 100,
-      currency: result.data.currency,
-      paid: result.data.status === "success"
-    });
-
-  } catch (error) {
-    console.error("Payment verification error:", error);
-    res.status(500).json({
-      error: "Unable to verify payment."
-    });
-  }
+app.get("/api/payments/verify/:reference", (req, res) => {
+  res.status(409).json({
+    success: false,
+    error: "Payment verification is unavailable because flight payments are disabled."
+  });
 });
 
-// Paystack webhook.
-app.post(
-  "/api/payments/webhook",
-  express.raw({ type: "application/json" }),
-  (req, res) => {
-    try {
-      if (!PAYSTACK_SECRET_KEY.startsWith("sk_test_")) {
-        return res.sendStatus(503);
-      }
+// --------------------------------------------------
+// WEBSITE FILES AND FALLBACK
+// --------------------------------------------------
 
-      const signature = req.headers["x-paystack-signature"];
+app.use(express.static(path.join(__dirname, "public")));
 
-      const expected = crypto
-        .createHmac("sha512", PAYSTACK_SECRET_KEY)
-        .update(req.body)
-        .digest("hex");
-
-      if (
-        typeof signature !== "string" ||
-        signature.length !== expected.length ||
-        !crypto.timingSafeEqual(
-          Buffer.from(signature),
-          Buffer.from(expected)
-        )
-      ) {
-        return res.sendStatus(401);
-      }
-
-      const event = JSON.parse(req.body.toString("utf8"));
-
-      console.log("Paystack event:", event.event);
-
-      res.sendStatus(200);
-
-    } catch (error) {
-      console.error("Webhook error:", error);
-      res.sendStatus(400);
-    }
-  }
-);
-
-// Website fallback.
 app.get("*", (req, res) => {
   res.sendFile(
     path.join(__dirname, "public", "index.html")
   );
 });
 
+// --------------------------------------------------
+// START SERVER
+// --------------------------------------------------
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SkyNexa Air running on port ${PORT}`);
+  console.log(`Data directory: ${DATA_DIR}`);
 });
