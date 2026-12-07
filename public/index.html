@@ -1,3 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071b35">
+  <meta name="description" content="Making flight planning simpler. Explore travel options, compare fares, and submit booking requests with ease.">
+  <title>SkyNexa Air | Flight Search & Booking Requests</title>
+
+  <style>
+    :root {
+      --navy: #071b35;
+      --blue: #1264d8;
+      --light: #f3f7fc;
+      --text: #17263a;
+      --muted: #68788d;
+      --border: #dce5ef;
+      --white: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--light);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    header {
+      background: var(--navy);
+      color: white;
+      padding: 20px 6%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    header span {
+      color: #c6d7ed;
+      font-size: 13px;
+    }
+
+    .hero {
+      background: linear-gradient(120deg, #071b35, #1557a5);
+      color: white;
+      padding: 65px 6% 85px;
+    }
+
+    .hero-content {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    .hero h1 {
+      font-size: clamp(32px, 6vw, 53px);
+      line-height: 1.15;
+      max-width: 700px;
+      margin-bottom: 16px;
+    }
+
+    .hero p {
+      color: #d9e6f5;
+      max-width: 600px;
+      font-size: 16px;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: -38px auto 60px;
+      padding: 0 18px;
+    }
+
+    .search-card {
+      background: white;
+      padding: 28px;
+      border-radius: 15px;
+      box-shadow: 0 12px 40px rgba(7, 27, 53, .12);
+    }
+
+    h2 {
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+
+    .section-intro {
+      color: var(--muted);
+      margin-bottom: 23px;
+      font-size: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 17px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 7px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 13px;
+      font-size: 15px;
+      background: white;
+      color: var(--text);
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--blue);
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    button {
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
+    .notice {
+      margin-top: 20px;
+      background: #eef5ff;
+      border-left: 4px solid var(--blue);
+      padding: 13px;
+      border-radius: 5px;
+      color: #344c69;
+      font-size: 13px;
+    }
+
+    #status {
+      margin-top: 17px;
+      font-size: 14px;
+      color: var(--blue);
+      font-weight: 700;
+    }
+
+    #results {
+      margin-top: 30px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .flight-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .flight-card h3 {
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+
+    .flight-details {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 5px 0;
+    }
+
+    .flight-price {
+      color: var(--blue);
+      font-size: 23px;
+      font-weight: 800;
+      margin: 12px 0;
+    }
+
+    .booking-section {
+      margin-top: 35px;
+      background: white;
+      padding: 28px;
+      border-radius: 15px;
+      box-shadow: 0 5px 25px rgba(7, 27, 53, .06);
+    }
+
+    .booking-section form {
+      margin-top: 20px;
+    }
+
+    .site-footer {
+      background: var(--navy);
+      color: white;
+      padding: 35px 6%;
+      text-align: center;
+    }
+
+    .footer-content {
+      max-width: 750px;
+      margin: auto;
+    }
+
+    .footer-content h3 {
+      font-size: 21px;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    .footer-content p {
+      color: #c6d7ed;
+      font-size: 14px;
+    }
+
+    .copyright {
+      margin-top: 17px;
+      font-size: 12px !important;
+    }
+
+    @media (max-width: 650px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .search-card, .booking-section {
+        padding: 20px;
+      }
+
+      .hero {
+        padding-top: 48px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">SKYNEXA AIR</div>
+  <span>FLIGHT SEARCH & BOOKING REQUESTS</span>
+</header>
+
+<section class="hero">
+  <div class="hero-content">
+    <h1>Explore destinations. Plan your next journey.</h1>
+    <p>
+      Discover flight options, compare fares, and submit
+      your travel booking requests with ease.
+    </p>
+  </div>
+</section>
+
+<main>
+
+  <section class="search-card">
+    <h2>Find your flight</h2>
+    <p class="section-intro">
+      Enter your journey details to explore available listings.
+    </p>
+
+    <form id="searchForm">
+      <div class="form-grid">
+
+        <div>
+          <label for="origin">Origin airport code</label>
+          <input id="origin" name="origin" placeholder="e.g. IAH" required maxlength="3">
+        </div>
+
+        <div>
+          <label for="destination">Destination airport code</label>
+          <input id="destination" name="destination" placeholder="e.g. TLV" required maxlength="3">
+        </div>
+
+        <div>
+          <label for="departureDate">Departure date</label>
+          <input id="departureDate" name="departureDate" type="date" required>
+        </div>
+
+        <div>
+          <label for="passengers">Passengers</label>
+          <select id="passengers" name="passengers">
+            <option value="1">1 passenger</option>
+            <option value="2">2 passengers</option>
+            <option value="3">3 passengers</option>
+            <option value="4">4 passengers</option>
+            <option value="5">5 passengers</option>
+            <option value="6">6 passengers</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="cabin">Cabin class</label>
+          <select id="cabin" name="cabin">
+            <option value="Economy">Economy</option>
+            <option value="Premium Economy">Premium Economy</option>
+            <option value="Business">Business</option>
+            <option value="First">First Class</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="currency">Display currency</label>
+          <select id="currency" name="currency">
+            <option value="USD">USD - US Dollar</option>
+            <option value="NGN">NGN - Nigerian Naira</option>
+            <option value="GBP">GBP - British Pound</option>
+            <option value="EUR">EUR - Euro</option>
+            <option value="ILS">ILS - Israeli Shekel</option>
+            <option value="CAD">CAD - Canadian Dollar</option>
+            <option value="AED">AED - UAE Dirham</option>
+          </select>
+        </div>
+
+        <div class="full">
+          <button type="submit" id="searchButton">
+            Search Flights
+          </button>
+        </div>
+
+      </div>
+    </form>
+
+    <div id="status" role="status"></div>
+
+    <div class="notice">
+      Flight listings are manually managed and require independent
+      verification. Search results and booking requests do not confirm
+      seat availability or issue an airline ticket.
+    </div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+
+  <section class="booking-section" id="bookingSection">
+    <h2>Submit a booking request</h2>
+    <p class="section-intro">
+      Enter your contact and passenger details. Our team can
+      review your request and follow up with you.
+    </p>
+
+    <form id="bookingForm">
+      <div class="form-grid">
+
+        <div>
+          <label for="customerName">Full name</label>
+          <input id="customerName" name="name" required>
+        </div>
+
+        <div>
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" required>
+        </div>
+
+        <div>
+          <label for="phone">Phone number</label>
+          <input id="phone" name="phone" type="tel" required>
+        </div>
+
+        <div>
+          <label for="bookingPassengers">Number of passengers</label>
+          <input id="bookingPassengers" name="passengers" type="number"
+            min="1" max="9" value="1" required>
+        </div>
+
+        <div class="full">
+          <label for="notes">Additional information</label>
+          <textarea id="notes" name="notes" rows="4"
+            placeholder="Tell us about your travel request"></textarea>
+        </div>
+
+        <div class="full">
+          <button type="submit" id="bookingButton">
+            Submit Booking Request
+          </button>
+        </div>
+
+      </div>
+    </form>
+
+    <div id="bookingStatus" role="status"></div>
+
+    <div class="notice">
+      Submitting this form is a booking request only. Do not make
+      payment until flight details, availability, and ticketing
+      arrangements have been independently verified.
+    </div>
+  </section>
+
+</main>
+
 <footer class="site-footer">
   <div class="footer-content">
     <h3>SKYNEXA AIR</h3>
@@ -10,3 +422,199 @@
     </p>
   </div>
 </footer>
+
+<script>
+  const searchForm = document.getElementById("searchForm");
+  const bookingForm = document.getElementById("bookingForm");
+  const results = document.getElementById("results");
+  const statusBox = document.getElementById("status");
+  const bookingStatus = document.getElementById("bookingStatus");
+
+  let selectedFlightId = "";
+
+  async function loadCurrency() {
+    try {
+      const response = await fetch("/api/currency/location");
+      if (!response.ok) return;
+
+      const data = await response.json();
+      const detected = String(data.currency || "").toUpperCase();
+      const currency = document.getElementById("currency");
+
+      if ([...currency.options].some(option => option.value === detected)) {
+        currency.value = detected;
+      }
+    } catch (error) {
+      console.log("Using default currency.");
+    }
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
+  }
+
+  function formatPrice(value, currency) {
+    const amount = Number(value);
+
+    if (!Number.isFinite(amount)) return "Price unavailable";
+
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: currency || "USD",
+        maximumFractionDigits: 2
+      }).format(amount);
+    } catch {
+      return `${currency || "USD"} ${amount.toFixed(2)}`;
+    }
+  }
+
+  searchForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    results.innerHTML = "";
+    statusBox.textContent = "Searching flight listings...";
+
+    const button = document.getElementById("searchButton");
+    button.disabled = true;
+
+    const payload = {
+      origin: document.getElementById("origin").value.trim().toUpperCase(),
+      destination: document.getElementById("destination").value.trim().toUpperCase(),
+      departureDate: document.getElementById("departureDate").value,
+      passengers: Number(document.getElementById("passengers").value),
+      cabin: document.getElementById("cabin").value,
+      currency: document.getElementById("currency").value
+    };
+
+    try {
+      const response = await fetch("/api/flights/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Flight search is currently unavailable.");
+      }
+
+      const flights = data.offers || data.flights || [];
+
+      if (!flights.length) {
+        statusBox.textContent =
+          data.message || "No matching flight listings were found.";
+        return;
+      }
+
+      statusBox.textContent = `${flights.length} flight option(s) found.`;
+
+      flights.forEach(flight => {
+        const id = flight.id || flight.flightId || "";
+        const airline = flight.airlineName || flight.airline || "Flight listing";
+        const reference = flight.flightNumber || flight.reference || "";
+        const fare = flight.displayFormatted ||
+          formatPrice(flight.fare ?? flight.price, payload.currency);
+
+        const card = document.createElement("article");
+        card.className = "flight-card";
+
+        card.innerHTML = `
+          <h3>${escapeHTML(airline)}</h3>
+          <p class="flight-details">
+            Reference: ${escapeHTML(reference)}
+          </p>
+          <p class="flight-details">
+            ${escapeHTML(flight.origin || payload.origin)}
+            → ${escapeHTML(flight.destination || payload.destination)}
+          </p>
+          <p class="flight-details">
+            Departure: ${escapeHTML(flight.departureDate || payload.departureDate)}
+            ${escapeHTML(flight.departureTime || "")}
+          </p>
+          <p class="flight-details">
+            Cabin: ${escapeHTML(flight.cabin || payload.cabin)}
+          </p>
+          <div class="flight-price">${escapeHTML(fare)}</div>
+          <button type="button" class="select-flight">
+            Request this flight
+          </button>
+        `;
+
+        card.querySelector("button").addEventListener("click", () => {
+          selectedFlightId = id;
+          document.getElementById("bookingSection").scrollIntoView({
+            behavior: "smooth"
+          });
+          bookingStatus.textContent = id
+            ? "Selected flight. Complete the form below."
+            : "Complete the form below and include the flight reference in your additional information.";
+          document.getElementById("notes").value =
+            `Flight: ${airline} ${reference}. Route: ${payload.origin} to ${payload.destination}. Date: ${payload.departureDate}.`;
+        });
+
+        results.appendChild(card);
+      });
+
+    } catch (error) {
+      statusBox.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  bookingForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    bookingStatus.textContent = "Submitting your booking request...";
+
+    const button = document.getElementById("bookingButton");
+    button.disabled = true;
+
+    const payload = {
+      name: document.getElementById("customerName").value.trim(),
+      email: document.getElementById("email").value.trim(),
+      phone: document.getElementById("phone").value.trim(),
+      passengers: Number(document.getElementById("bookingPassengers").value),
+      notes: document.getElementById("notes").value.trim(),
+      flightId: selectedFlightId
+    };
+
+    try {
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not submit booking request.");
+      }
+
+      bookingStatus.textContent =
+        data.message || "Your booking request has been submitted.";
+
+      bookingForm.reset();
+      selectedFlightId = "";
+
+    } catch (error) {
+      bookingStatus.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  loadCurrency();
+</script>
+
+</body>
+</html>
