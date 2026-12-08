@@ -166,12 +166,12 @@ button.success { background:#087a4b; }
 .fare-item span {
   display:block;
   color:var(--blue);
-  font-size:19px;
+  font-size:17px;
   font-weight:800;
   margin-top:4px;
 }
 .estimate-total {
-  font-size:30px;
+  font-size:24px;
   color:var(--blue);
   font-weight:800;
   margin-top:5px;
@@ -321,7 +321,7 @@ button.success { background:#087a4b; }
 <section class="hero">
   <div class="hero-content">
     <h1>Your journey begins with a simple request.</h1>
-    <p>Share your travel plans with SkyNexa Air. Our team will review your itinerary, confirm available options and provide booking and payment instructions.</p>
+    <p>Share your travel plans with SkyNexa Air. Our team will review your itinerary, check available options and confirm the final fare before payment.</p>
   </div>
 </section>
 
@@ -329,41 +329,40 @@ button.success { background:#087a4b; }
 
 <section class="panel">
   <h2>Request a flight booking</h2>
-  <p class="intro">Enter your travel details and contact information. Our team will review your request and confirm the available fare.</p>
+  <p class="intro">Enter your travel details and contact information. Our team will review your request, check supplier availability and confirm the final fare with you.</p>
 
   <div class="payment-box">
-    <h3>Our cabin prices</h3>
-    <p class="intro">Advertised prices per passenger, for all destinations.</p>
+    <h3>Flight options and cabin classes</h3>
+    <p>Choose your preferred cabin class below. Our team will check available flights and confirm the actual supplier fare for your route and travel dates.</p>
 
     <div class="fare-grid">
       <div class="fare-item">
         <strong>Economy</strong>
-        <span>$2,640.76</span>
+        <span>Fare on request</span>
       </div>
       <div class="fare-item">
         <strong>Premium Economy</strong>
-        <span>$2,970.00</span>
+        <span>Fare on request</span>
       </div>
       <div class="fare-item">
         <strong>Business</strong>
-        <span>$3,430.80</span>
+        <span>Fare on request</span>
       </div>
       <div class="fare-item">
         <strong>First Class</strong>
-        <span>$4,360.00</span>
+        <span>Fare on request</span>
       </div>
     </div>
 
-    <p class="receipt-help">These are SkyNexa Air's advertised prices, not live supplier quotes. Availability and final booking details must be verified before payment.</p>
+    <p class="receipt-help">Final prices depend on airline availability, travel dates, taxes and supplier confirmation. No flight is confirmed by submitting a request.</p>
   </div>
 
   <div class="payment-box">
-    <h3>Your estimated booking total</h3>
+    <h3>Your booking quote</h3>
     <p>Selected cabin: <strong id="estimateCabin">Economy</strong></p>
-    <p>Price per passenger: <strong id="pricePerPassenger">$2,640.76 USD</strong></p>
     <p>Number of passengers: <strong id="pricePassengerCount">1</strong></p>
-    <div class="estimate-total" id="estimatedTotal">$2,640.76 USD</div>
-    <p class="receipt-help">This estimate updates automatically when you change your cabin class or passenger count.</p>
+    <div class="estimate-total" id="estimatedTotal">Awaiting fare confirmation</div>
+    <p class="receipt-help">Our team will verify availability and send your confirmed fare before requesting payment.</p>
   </div>
 
   <form id="bookingForm">
@@ -409,10 +408,10 @@ button.success { background:#087a4b; }
       <div>
         <label for="cabin">Cabin class</label>
         <select id="cabin" required>
-          <option value="economy">Economy — $2,640.76</option>
-          <option value="premium_economy">Premium Economy — $2,970.00</option>
-          <option value="business">Business — $3,430.80</option>
-          <option value="first_class">First Class — $4,360.00</option>
+          <option value="economy">Economy</option>
+          <option value="premium_economy">Premium Economy</option>
+          <option value="business">Business</option>
+          <option value="first_class">First Class</option>
         </select>
       </div>
       <div>
@@ -444,7 +443,7 @@ button.success { background:#087a4b; }
   <div id="bookingMessage" class="message" role="status"></div>
 
   <div class="notice">
-    Submitting a request does not confirm a flight or issue a ticket. Advertised prices are estimates and must be checked against supplier availability and final booking costs before payment. Do not make a transfer until SkyNexa Air has sent payment instructions for your booking.
+    Submitting a request does not confirm a flight or issue a ticket. SkyNexa Air will check supplier availability and confirm the final fare before requesting payment. Do not transfer money until you have received and reviewed the confirmed fare and payment instructions for your booking.
   </div>
 </section>
 
@@ -525,13 +524,6 @@ const $ = id => document.getElementById(id);
 let currentAdminKey = sessionStorage.getItem("skynexaAdminKey") || "";
 let currentReceiptObjectUrl = null;
 
-const CABIN_FARES_USD = {
-  economy:2640.76,
-  premium_economy:2970.00,
-  business:3430.80,
-  first_class:4360.00
-};
-
 function cabinName(value) {
   const names = {
     economy:"Economy",
@@ -545,13 +537,10 @@ function cabinName(value) {
 function updateFareEstimate() {
   const cabin = $("cabin").value;
   const passengers = Number($("passengers").value) || 1;
-  const price = CABIN_FARES_USD[cabin] || CABIN_FARES_USD.economy;
-  const total = price * passengers;
 
   $("estimateCabin").textContent = cabinName(cabin);
-  $("pricePerPassenger").textContent = money(price,"USD");
   $("pricePassengerCount").textContent = passengers;
-  $("estimatedTotal").textContent = money(total,"USD");
+  $("estimatedTotal").textContent = "Awaiting fare confirmation";
 }
 
 function escapeHTML(value) {
@@ -654,6 +643,18 @@ $("bookingForm").addEventListener("submit",async event => {
     return;
   }
 
+  if (!/^[A-Z]{3}$/.test(origin) || !/^[A-Z]{3}$/.test(destination)) {
+    showMessage("bookingMessage","Please enter valid three-letter airport codes for both origin and destination.","error");
+    button.disabled = false;
+    return;
+  }
+
+  if (origin === destination) {
+    showMessage("bookingMessage","Origin and destination airports must be different.","error");
+    button.disabled = false;
+    return;
+  }
+
   const passengerNames = $("passengerNames").value
     .split(",")
     .map(name => name.trim())
@@ -686,12 +687,9 @@ $("bookingForm").addEventListener("submit",async event => {
     $("lookupReference").value = booking.reference;
     $("lookupEmail").value = payload.email;
 
-    const amountText = money(booking.totalAmount,booking.currency || "USD");
-    const selectedCabin = cabinName(payload.cabin);
-
     showMessage(
       "bookingMessage",
-      `${data.message}\n\nBooking reference: ${booking.reference}\nRoute: ${origin} → ${destination}\nCabin: ${selectedCabin}\nPassengers: ${payload.passengers}\nEstimated amount: ${amountText}\n\nSave your booking reference. Use the booking status section below to request payment instructions.`,
+      `${data.message}\n\nBooking reference: ${booking.reference}\nRoute: ${origin} → ${destination}\nCabin: ${cabinName(payload.cabin)}\nPassengers: ${payload.passengers}\nFare: Awaiting supplier fare verification\n\nSave your booking reference. Use the booking status section below to follow up and request payment instructions after your fare has been confirmed.`,
       "good"
     );
 
@@ -826,6 +824,9 @@ async function sendCustomerMessage(reference,email,message,button,statusElement)
 function renderCustomerBooking(booking,reference,email) {
   const details = booking.paymentDetails;
   const itinerary = booking.itinerary || booking.flight || {};
+  const confirmedAmount = details
+    ? money(details.amount,details.currency)
+    : "Awaiting fare confirmation";
 
   let html = `
     <div class="payment-box">
@@ -835,7 +836,7 @@ function renderCustomerBooking(booking,reference,email) {
       <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
       <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
       <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
-      <p><strong>Amount:</strong> ${money(booking.totalAmount,booking.currency)}</p>
+      <p><strong>Confirmed fare:</strong> ${escapeHTML(confirmedAmount)}</p>
       <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
       <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
   `;
@@ -856,7 +857,7 @@ function renderCustomerBooking(booking,reference,email) {
       html += `
         <form id="proofForm" class="payment-box">
           <h3>Submit payment evidence</h3>
-          <p class="intro">After making your transfer, enter the transfer details and upload a clear photo of your payment receipt.</p>
+          <p class="intro">Only submit payment evidence after you have made a transfer using the confirmed payment instructions.</p>
           <label for="payerName">Name on sending account</label>
           <input id="payerName" required maxlength="120">
           <label for="transferReference">Bank transfer reference / transaction ID</label>
@@ -873,9 +874,10 @@ function renderCustomerBooking(booking,reference,email) {
   } else {
     html += `
       <div class="payment-box">
-        <h3>Request payment instructions</h3>
-        <p>Our team will review your booking and send the confirmed amount and payment account details here.</p>
-        <button type="button" id="requestPaymentButton">Request Payment Details</button>
+        <h3>Fare verification in progress</h3>
+        <p>Our team will review your travel request, check supplier availability and confirm the final fare before sending payment instructions.</p>
+        <p class="receipt-help">Please do not transfer money until you receive the confirmed fare and payment instructions for this booking.</p>
+        <button type="button" id="requestPaymentButton">Request Fare Review</button>
       </div>
     `;
   }
@@ -1128,6 +1130,9 @@ async function loadAdminBookings() {
     const proof = booking.paymentProof;
     const itinerary = booking.itinerary || booking.flight || {};
     const messages = Array.isArray(booking.messages) ? booking.messages : [];
+    const confirmedAmount = booking.paymentDetails
+      ? money(booking.paymentDetails.amount,booking.paymentDetails.currency)
+      : "Awaiting fare verification";
 
     card.innerHTML = `
       <h3>${escapeHTML(booking.reference)}</h3>
@@ -1139,7 +1144,7 @@ async function loadAdminBookings() {
       <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
       <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
       <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
-      <p><strong>Current amount:</strong> ${money(booking.totalAmount,booking.currency)}</p>
+      <p><strong>Confirmed fare:</strong> ${escapeHTML(confirmedAmount)}</p>
       <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
       <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
       <p><strong>Customer notes:</strong> ${escapeHTML(booking.notes || "None")}</p>
@@ -1163,10 +1168,11 @@ async function loadAdminBookings() {
       ` : ""}
 
       <div class="admin-card">
-        <h3>Confirm fare and send payment details</h3>
+        <h3>Confirm verified fare and send payment details</h3>
+        <p class="receipt-help">Check actual supplier availability and the final amount before entering payment details. Do not use demonstration prices.</p>
         <form class="sendDetailsForm">
           <label>Confirmed amount</label>
-          <input name="amount" type="number" min="0.01" step="0.01" value="${booking.totalAmount ? escapeHTML(booking.totalAmount) : ""}" required>
+          <input name="amount" type="number" min="0.01" step="0.01" placeholder="Enter verified final fare" required>
           <label>Currency</label>
           <select name="currency" required>
             ${["NGN","USD","GBP","EUR","CAD","AUD","ILS"].map(currency =>
