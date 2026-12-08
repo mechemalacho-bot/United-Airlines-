@@ -226,7 +226,6 @@ button.success { background:#087a4b; }
 .receipt-modal-header h3 { margin:0; }
 .receipt-modal-close { background:#e8eef7 !important; color:var(--navy) !important; }
 
-/* CUSTOMER AND ADMIN MESSAGE CONVERSATIONS */
 .conversation {
   background:white;
   border:1px solid var(--border);
@@ -277,10 +276,7 @@ button.success { background:#087a4b; }
   color:var(--navy);
   margin-bottom:4px;
 }
-.chat-text {
-  white-space:pre-wrap;
-  font-size:14px;
-}
+.chat-text { white-space:pre-wrap; font-size:14px; }
 .chat-meta {
   display:block;
   color:var(--muted);
@@ -293,33 +289,18 @@ button.success { background:#087a4b; }
   text-align:center;
   padding:18px 8px;
 }
-.chat-form {
-  margin-top:13px;
-}
-.chat-form textarea {
-  min-height:90px;
-  resize:vertical;
-}
-.chat-form button {
-  margin-top:9px;
-  width:100%;
-}
-.chat-limit {
-  color:var(--muted);
-  font-size:11px;
-  margin-top:5px;
-}
+.chat-form { margin-top:13px; }
+.chat-form textarea { min-height:90px; resize:vertical; }
+.chat-form button { margin-top:9px; width:100%; }
+.chat-limit { color:var(--muted); font-size:11px; margin-top:5px; }
 .admin-conversation {
   margin-top:18px;
   border-top:1px solid var(--border);
   padding-top:15px;
 }
-.admin-conversation .chat-thread {
-  max-height:300px;
-}
-.admin-conversation .chat-form button {
-  width:auto;
-}
+.admin-conversation .chat-thread { max-height:300px; }
+.admin-conversation .chat-form button { width:auto; }
+
 @media(max-width:650px) {
   .grid { grid-template-columns:1fr; }
   .fare-grid { grid-template-columns:1fr; }
@@ -391,32 +372,26 @@ button.success { background:#087a4b; }
         <label for="origin">Origin airport code</label>
         <input id="origin" maxlength="3" placeholder="e.g. IAH" required>
       </div>
-
       <div>
         <label for="destination">Destination airport code</label>
         <input id="destination" maxlength="3" placeholder="e.g. TLV" required>
       </div>
-
       <div>
         <label for="originCity">Origin city (optional)</label>
         <input id="originCity" maxlength="100" placeholder="e.g. Houston">
       </div>
-
       <div>
         <label for="destinationCity">Destination city (optional)</label>
         <input id="destinationCity" maxlength="100" placeholder="e.g. Tel Aviv">
       </div>
-
       <div>
         <label for="departureDate">Departure date</label>
         <input id="departureDate" type="date" required>
       </div>
-
       <div>
         <label for="returnDate">Return date (optional)</label>
         <input id="returnDate" type="date">
       </div>
-
       <div>
         <label for="passengers">Number of passengers</label>
         <select id="passengers" required>
@@ -431,7 +406,6 @@ button.success { background:#087a4b; }
           <option value="9">9 passengers</option>
         </select>
       </div>
-
       <div>
         <label for="cabin">Cabin class</label>
         <select id="cabin" required>
@@ -441,32 +415,26 @@ button.success { background:#087a4b; }
           <option value="first_class">First Class — $4,360.00</option>
         </select>
       </div>
-
       <div>
         <label for="customerName">Passenger / contact full name</label>
         <input id="customerName" maxlength="120" required>
       </div>
-
       <div>
         <label for="email">Email address</label>
         <input id="email" type="email" maxlength="180" required>
       </div>
-
       <div>
         <label for="phone">Phone number</label>
         <input id="phone" type="tel" maxlength="50" required>
       </div>
-
       <div class="full">
         <label for="passengerNames">Passenger names (optional)</label>
         <textarea id="passengerNames" rows="3" placeholder="Enter passenger names as they appear on their travel documents. Separate names with commas."></textarea>
       </div>
-
       <div class="full">
         <label for="notes">Additional travel information (optional)</label>
         <textarea id="notes" rows="3" maxlength="1500" placeholder="Special requests or other information about your journey"></textarea>
       </div>
-
       <div class="full">
         <button type="submit" id="bookingButton">Submit Booking Request</button>
       </div>
@@ -504,7 +472,8 @@ button.success { background:#087a4b; }
   <div id="customerPaymentDetails"></div>
 </section>
 
-<section class="panel" id="adminSection">
+<!-- ADMIN SECTION: HIDDEN ON THE PUBLIC HOMEPAGE -->
+<section class="panel hidden" id="adminSection">
   <h2>SkyNexa administration</h2>
   <p class="intro">Private access for authorized administrators.</p>
 
@@ -557,20 +526,19 @@ let currentAdminKey = sessionStorage.getItem("skynexaAdminKey") || "";
 let currentReceiptObjectUrl = null;
 
 const CABIN_FARES_USD = {
-  economy: 2640.76,
-  premium_economy: 2970.00,
-  business: 3430.80,
-  first_class: 4360.00
+  economy:2640.76,
+  premium_economy:2970.00,
+  business:3430.80,
+  first_class:4360.00
 };
 
 function cabinName(value) {
   const names = {
-    economy: "Economy",
-    premium_economy: "Premium Economy",
-    business: "Business",
-    first_class: "First Class"
+    economy:"Economy",
+    premium_economy:"Premium Economy",
+    business:"Business",
+    first_class:"First Class"
   };
-
   return names[value] || "Economy";
 }
 
@@ -581,13 +549,13 @@ function updateFareEstimate() {
   const total = price * passengers;
 
   $("estimateCabin").textContent = cabinName(cabin);
-  $("pricePerPassenger").textContent = money(price, "USD");
+  $("pricePerPassenger").textContent = money(price,"USD");
   $("pricePassengerCount").textContent = passengers;
-  $("estimatedTotal").textContent = money(total, "USD");
+  $("estimatedTotal").textContent = money(total,"USD");
 }
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
+  return String(value ?? "").replace(/[&<>"']/g,char => ({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
@@ -596,13 +564,12 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function money(amount, currency) {
+function money(amount,currency) {
   const value = Number(amount);
-
   if (!Number.isFinite(value)) return "Awaiting fare confirmation";
 
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(undefined,{
       style:"currency",
       currency:currency || "USD",
       maximumFractionDigits:2
@@ -614,43 +581,36 @@ function money(amount, currency) {
 
 function displayDate(value) {
   if (!value) return "";
-
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) return String(value);
-
   return date.toLocaleString();
 }
 
-function showMessage(id, message, type = "") {
+function showMessage(id,message,type="") {
   const element = $(id);
   element.textContent = message || "";
   element.className = "message" + (type ? " " + type : "");
 }
 
-async function api(url, options = {}, admin = false) {
+async function api(url,options={},admin=false) {
   const headers = { ...(options.headers || {}) };
-
   if (options.body) headers["Content-Type"] = "application/json";
   if (admin) headers["x-admin-key"] = currentAdminKey;
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(url,{ ...options,headers });
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
     throw new Error(data.error || data.message || "Request failed.");
   }
-
   return data;
 }
 
 function fileToDataURL(file) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve,reject) => {
     const reader = new FileReader();
-
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(new Error("Could not read the selected image."));
-
     reader.readAsDataURL(file);
   });
 }
@@ -666,30 +626,22 @@ function closeReceiptModal() {
   }
 }
 
-$("closeReceiptModal").addEventListener("click", closeReceiptModal);
+$("closeReceiptModal").addEventListener("click",closeReceiptModal);
 
-$("receiptModal").addEventListener("click", event => {
+$("receiptModal").addEventListener("click",event => {
   if (event.target === $("receiptModal")) closeReceiptModal();
 });
 
-// --------------------------------------------------
-// LIVE CABIN PRICE CALCULATOR
-// --------------------------------------------------
+$("cabin").addEventListener("change",updateFareEstimate);
+$("passengers").addEventListener("change",updateFareEstimate);
 
-$("cabin").addEventListener("change", updateFareEstimate);
-$("passengers").addEventListener("change", updateFareEstimate);
-
-// --------------------------------------------------
 // CUSTOMER BOOKING REQUEST
-// --------------------------------------------------
-
-$("bookingForm").addEventListener("submit", async event => {
+$("bookingForm").addEventListener("submit",async event => {
   event.preventDefault();
 
   const button = $("bookingButton");
   button.disabled = true;
-
-  showMessage("bookingMessage", "Submitting your travel request...");
+  showMessage("bookingMessage","Submitting your travel request...");
 
   const origin = $("origin").value.trim().toUpperCase();
   const destination = $("destination").value.trim().toUpperCase();
@@ -697,7 +649,7 @@ $("bookingForm").addEventListener("submit", async event => {
   const returnDate = $("returnDate").value;
 
   if (returnDate && returnDate < departureDate) {
-    showMessage("bookingMessage", "Return date cannot be earlier than departure date.", "error");
+    showMessage("bookingMessage","Return date cannot be earlier than departure date.","error");
     button.disabled = false;
     return;
   }
@@ -724,7 +676,7 @@ $("bookingForm").addEventListener("submit", async event => {
   };
 
   try {
-    const data = await api("/api/bookings", {
+    const data = await api("/api/bookings",{
       method:"POST",
       body:JSON.stringify(payload)
     });
@@ -734,11 +686,7 @@ $("bookingForm").addEventListener("submit", async event => {
     $("lookupReference").value = booking.reference;
     $("lookupEmail").value = payload.email;
 
-    const amountText = money(
-      booking.totalAmount,
-      booking.currency || "USD"
-    );
-
+    const amountText = money(booking.totalAmount,booking.currency || "USD");
     const selectedCabin = cabinName(payload.cabin);
 
     showMessage(
@@ -749,24 +697,19 @@ $("bookingForm").addEventListener("submit", async event => {
 
     $("bookingForm").reset();
     updateFareEstimate();
-
     $("customerPaymentSection").scrollIntoView({ behavior:"smooth" });
-
-    await lookupBooking(booking.reference, payload.email);
+    await lookupBooking(booking.reference,payload.email);
 
   } catch (error) {
-    showMessage("bookingMessage", error.message, "error");
+    showMessage("bookingMessage",error.message,"error");
   } finally {
     button.disabled = false;
   }
 });
 
-// --------------------------------------------------
 // CUSTOMER BOOKING LOOKUP
-// --------------------------------------------------
-
-async function lookupBooking(reference, email) {
-  showMessage("customerPaymentMessage", "Checking your booking...");
+async function lookupBooking(reference,email) {
+  showMessage("customerPaymentMessage","Checking your booking...");
   $("customerPaymentDetails").innerHTML = "";
 
   try {
@@ -774,40 +717,30 @@ async function lookupBooking(reference, email) {
       `/api/bookings/${encodeURIComponent(reference)}?email=${encodeURIComponent(email)}`
     );
 
-    renderCustomerBooking(data.booking, reference, email);
-    showMessage("customerPaymentMessage", "Booking record found.", "good");
-
-    // Retrieve the latest conversation from the server.
-    await loadCustomerMessages(reference, email);
+    renderCustomerBooking(data.booking,reference,email);
+    showMessage("customerPaymentMessage","Booking record found.","good");
+    await loadCustomerMessages(reference,email);
 
   } catch (error) {
-    showMessage("customerPaymentMessage", error.message, "error");
+    showMessage("customerPaymentMessage",error.message,"error");
   }
 }
 
-$("lookupForm").addEventListener("submit", async event => {
+$("lookupForm").addEventListener("submit",async event => {
   event.preventDefault();
-
   await lookupBooking(
     $("lookupReference").value.trim().toUpperCase(),
     $("lookupEmail").value.trim()
   );
 });
 
-// --------------------------------------------------
 // CUSTOMER MESSAGES
-// --------------------------------------------------
-
-function renderConversation(messages, containerId, adminView = false) {
+function renderConversation(messages,containerId) {
   const container = $(containerId);
   if (!container) return;
 
   if (!Array.isArray(messages) || messages.length === 0) {
-    container.innerHTML = `
-      <div class="chat-empty">
-        No messages yet. You can send a message below.
-      </div>
-    `;
+    container.innerHTML = `<div class="chat-empty">No messages yet. You can send a message below.</div>`;
     return;
   }
 
@@ -831,7 +764,7 @@ function renderConversation(messages, containerId, adminView = false) {
   container.scrollTop = container.scrollHeight;
 }
 
-async function loadCustomerMessages(reference, email) {
+async function loadCustomerMessages(reference,email) {
   const thread = $("customerChatThread");
   if (!thread) return;
 
@@ -841,21 +774,14 @@ async function loadCustomerMessages(reference, email) {
     const data = await api(
       `/api/bookings/${encodeURIComponent(reference)}/messages?email=${encodeURIComponent(email)}`
     );
-
     const messages = data.messages || data.booking?.messages || [];
-
-    renderConversation(messages, "customerChatThread");
-
+    renderConversation(messages,"customerChatThread");
   } catch (error) {
-    thread.innerHTML = `
-      <div class="chat-empty">
-        Could not load messages: ${escapeHTML(error.message)}
-      </div>
-    `;
+    thread.innerHTML = `<div class="chat-empty">Could not load messages: ${escapeHTML(error.message)}</div>`;
   }
 }
 
-async function sendCustomerMessage(reference, email, message, button, statusElement) {
+async function sendCustomerMessage(reference,email,message,button,statusElement) {
   const cleanMessage = String(message || "").trim();
 
   if (!cleanMessage) {
@@ -879,19 +805,14 @@ async function sendCustomerMessage(reference, email, message, button, statusElem
       `/api/bookings/${encodeURIComponent(reference)}/messages`,
       {
         method:"POST",
-        body:JSON.stringify({
-          email,
-          message:cleanMessage
-        })
+        body:JSON.stringify({ email,message:cleanMessage })
       }
     );
 
     statusElement.textContent = result.message || "Your message has been sent.";
     statusElement.className = "message good";
-
     $("customerChatInput").value = "";
-
-    await loadCustomerMessages(reference, email);
+    await loadCustomerMessages(reference,email);
 
   } catch (error) {
     statusElement.textContent = error.message;
@@ -901,11 +822,8 @@ async function sendCustomerMessage(reference, email, message, button, statusElem
   }
 }
 
-// --------------------------------------------------
 // CUSTOMER BOOKING DETAILS AND PAYMENT
-// --------------------------------------------------
-
-function renderCustomerBooking(booking, reference, email) {
+function renderCustomerBooking(booking,reference,email) {
   const details = booking.paymentDetails;
   const itinerary = booking.itinerary || booking.flight || {};
 
@@ -917,7 +835,7 @@ function renderCustomerBooking(booking, reference, email) {
       <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
       <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
       <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
-      <p><strong>Amount:</strong> ${money(booking.totalAmount, booking.currency)}</p>
+      <p><strong>Amount:</strong> ${money(booking.totalAmount,booking.currency)}</p>
       <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
       <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
   `;
@@ -929,7 +847,7 @@ function renderCustomerBooking(booking, reference, email) {
         <p><strong>Bank:</strong> ${escapeHTML(details.bankName)}</p>
         <p><strong>Account name:</strong> ${escapeHTML(details.accountName)}</p>
         <p><strong>Account number:</strong> ${escapeHTML(details.accountNumber)}</p>
-        <p><strong>Amount to transfer:</strong> ${money(details.amount, details.currency)}</p>
+        <p><strong>Amount to transfer:</strong> ${money(details.amount,details.currency)}</p>
         <p><strong>Instructions:</strong> ${escapeHTML(details.instructions || "Use your booking reference as the transfer narration where possible.")}</p>
       </div>
     `;
@@ -939,24 +857,14 @@ function renderCustomerBooking(booking, reference, email) {
         <form id="proofForm" class="payment-box">
           <h3>Submit payment evidence</h3>
           <p class="intro">After making your transfer, enter the transfer details and upload a clear photo of your payment receipt.</p>
-
           <label for="payerName">Name on sending account</label>
           <input id="payerName" required maxlength="120">
-
           <label for="transferReference">Bank transfer reference / transaction ID</label>
           <input id="transferReference" required maxlength="150">
-
           <label for="receiptFile">Upload payment receipt photo</label>
-          <input
-            id="receiptFile"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            required
-          >
+          <input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp" required>
           <p class="receipt-help">Accepted formats: JPG, PNG or WEBP. Maximum image size: 5 MB.</p>
-
           <img id="receiptPreview" class="receipt-preview hidden" alt="Payment receipt preview">
-
           <button type="submit" id="proofSubmitButton">Submit Payment Evidence</button>
           <p id="proofMessage" class="message" role="status"></p>
         </form>
@@ -984,22 +892,16 @@ function renderCustomerBooking(booking, reference, email) {
     `;
   }
 
-  // Customer conversation is always available after booking lookup.
   html += `
       <div class="conversation">
         <div class="conversation-heading">
           <h3>Messages with SkyNexa Air</h3>
           <span class="status-pill">Private conversation</span>
         </div>
-
-        <p class="receipt-help">
-          Send a question or follow-up about this booking. Our team can reply here.
-        </p>
-
+        <p class="receipt-help">Send a question or follow-up about this booking. Our team can reply here.</p>
         <div id="customerChatThread" class="chat-thread">
           <div class="chat-empty">Loading conversation...</div>
         </div>
-
         <form id="customerChatForm" class="chat-form">
           <label for="customerChatInput">Your message</label>
           <textarea id="customerChatInput" maxlength="2000" required placeholder="Type your message to SkyNexa Air..."></textarea>
@@ -1008,20 +910,17 @@ function renderCustomerBooking(booking, reference, email) {
           <p id="customerChatStatus" class="message" role="status"></p>
         </form>
       </div>
-
       <p class="notice">A submitted transfer reference or receipt is not payment confirmation. SkyNexa Air must verify that funds have actually arrived before marking payment as paid. Payment does not itself issue an airline ticket. Your ticket is only confirmed after the supplier booking succeeds and the ticket is issued.</p>
     </div>
   `;
 
   $("customerPaymentDetails").innerHTML = html;
 
-  // Request payment details.
   const requestButton = $("requestPaymentButton");
 
   if (requestButton) {
-    requestButton.addEventListener("click", async () => {
+    requestButton.addEventListener("click",async () => {
       requestButton.disabled = true;
-
       try {
         const result = await api(
           `/api/bookings/${encodeURIComponent(reference)}/payment-request`,
@@ -1031,24 +930,17 @@ function renderCustomerBooking(booking, reference, email) {
           }
         );
 
-        showMessage("customerPaymentMessage", result.message, "good");
-
-        if (result.paymentDetails) {
-          await lookupBooking(reference, email);
-        }
+        showMessage("customerPaymentMessage",result.message,"good");
+        if (result.paymentDetails) await lookupBooking(reference,email);
       } catch (error) {
-        showMessage("customerPaymentMessage", error.message, "error");
+        showMessage("customerPaymentMessage",error.message,"error");
         requestButton.disabled = false;
       }
     });
   }
 
-  // Customer sends a new message.
-  const customerChatForm = $("customerChatForm");
-
-  customerChatForm.addEventListener("submit", async event => {
+  $("customerChatForm").addEventListener("submit",async event => {
     event.preventDefault();
-
     await sendCustomerMessage(
       reference,
       email,
@@ -1058,30 +950,28 @@ function renderCustomerBooking(booking, reference, email) {
     );
   });
 
-  // Receipt image selection and preview.
   const receiptFile = $("receiptFile");
 
   if (receiptFile) {
-    receiptFile.addEventListener("change", async () => {
+    receiptFile.addEventListener("change",async () => {
       const file = receiptFile.files[0];
       const preview = $("receiptPreview");
 
       preview.classList.add("hidden");
       preview.removeAttribute("src");
-
       if (!file) return;
 
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      const allowedTypes = ["image/jpeg","image/png","image/webp"];
 
       if (!allowedTypes.includes(file.type)) {
         receiptFile.value = "";
-        showMessage("proofMessage", "Please select a JPG, PNG or WEBP image.", "error");
+        showMessage("proofMessage","Please select a JPG, PNG or WEBP image.","error");
         return;
       }
 
       if (file.size > 5 * 1024 * 1024) {
         receiptFile.value = "";
-        showMessage("proofMessage", "Your receipt image is larger than 5 MB. Please choose a smaller image.", "error");
+        showMessage("proofMessage","Your receipt image is larger than 5 MB. Please choose a smaller image.","error");
         return;
       }
 
@@ -1089,9 +979,9 @@ function renderCustomerBooking(booking, reference, email) {
         const dataUrl = await fileToDataURL(file);
         preview.src = dataUrl;
         preview.classList.remove("hidden");
-        showMessage("proofMessage", "Receipt image selected. Check the preview before submitting.", "good");
+        showMessage("proofMessage","Receipt image selected. Check the preview before submitting.","good");
       } catch (error) {
-        showMessage("proofMessage", error.message, "error");
+        showMessage("proofMessage",error.message,"error");
       }
     });
   }
@@ -1099,31 +989,31 @@ function renderCustomerBooking(booking, reference, email) {
   const proofForm = $("proofForm");
 
   if (proofForm) {
-    proofForm.addEventListener("submit", async event => {
+    proofForm.addEventListener("submit",async event => {
       event.preventDefault();
 
       const submit = $("proofSubmitButton");
       const file = $("receiptFile").files[0];
 
       if (!file) {
-        showMessage("proofMessage", "Please select your payment receipt photo.", "error");
+        showMessage("proofMessage","Please select your payment receipt photo.","error");
         return;
       }
 
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      const allowedTypes = ["image/jpeg","image/png","image/webp"];
 
       if (!allowedTypes.includes(file.type)) {
-        showMessage("proofMessage", "Only JPG, PNG or WEBP receipt images are accepted.", "error");
+        showMessage("proofMessage","Only JPG, PNG or WEBP receipt images are accepted.","error");
         return;
       }
 
       if (file.size > 5 * 1024 * 1024) {
-        showMessage("proofMessage", "Your receipt image exceeds the 5 MB limit.", "error");
+        showMessage("proofMessage","Your receipt image exceeds the 5 MB limit.","error");
         return;
       }
 
       submit.disabled = true;
-      showMessage("proofMessage", "Uploading your receipt and submitting payment evidence...");
+      showMessage("proofMessage","Uploading your receipt and submitting payment evidence...");
 
       try {
         const receiptDataUrl = await fileToDataURL(file);
@@ -1141,61 +1031,52 @@ function renderCustomerBooking(booking, reference, email) {
           }
         );
 
-        showMessage("customerPaymentMessage", result.message, "good");
-        await lookupBooking(reference, email);
+        showMessage("customerPaymentMessage",result.message,"good");
+        await lookupBooking(reference,email);
 
       } catch (error) {
-        showMessage("proofMessage", error.message, "error");
+        showMessage("proofMessage",error.message,"error");
         submit.disabled = false;
       }
     });
   }
 }
 
-// --------------------------------------------------
 // ADMIN LOGIN
-// --------------------------------------------------
-
-$("adminLoginForm").addEventListener("submit", async event => {
+$("adminLoginForm").addEventListener("submit",async event => {
   event.preventDefault();
-
   currentAdminKey = $("adminKey").value.trim();
 
   try {
     await loadAdminBookings();
-
-    sessionStorage.setItem("skynexaAdminKey", currentAdminKey);
+    sessionStorage.setItem("skynexaAdminKey",currentAdminKey);
     $("adminDashboard").classList.remove("hidden");
-    showMessage("adminMessage", "Admin dashboard connected.", "good");
-
+    showMessage("adminMessage","Admin dashboard connected.","good");
   } catch (error) {
     currentAdminKey = "";
     sessionStorage.removeItem("skynexaAdminKey");
     $("adminDashboard").classList.add("hidden");
-    showMessage("adminMessage", error.message, "error");
+    showMessage("adminMessage",error.message,"error");
   }
 });
 
-$("adminLogoutButton").addEventListener("click", () => {
+$("adminLogoutButton").addEventListener("click",() => {
   currentAdminKey = "";
   sessionStorage.removeItem("skynexaAdminKey");
   $("adminKey").value = "";
   $("adminDashboard").classList.add("hidden");
   $("adminBookings").innerHTML = "";
   closeReceiptModal();
-  showMessage("adminMessage", "You have logged out.");
+  showMessage("adminMessage","You have logged out.");
 });
 
-$("refreshBookingsButton").addEventListener("click", loadAdminBookings);
+$("refreshBookingsButton").addEventListener("click",loadAdminBookings);
 
-// --------------------------------------------------
-// ADMIN: SECURE RECEIPT VIEWER
-// --------------------------------------------------
-
+// ADMIN SECURE RECEIPT VIEWER
 async function viewPaymentReceipt(bookingId) {
   closeReceiptModal();
   $("receiptModal").classList.remove("hidden");
-  showMessage("receiptModalMessage", "Loading customer receipt...");
+  showMessage("receiptModalMessage","Loading customer receipt...");
   $("receiptModalImage").classList.add("hidden");
 
   try {
@@ -1203,9 +1084,7 @@ async function viewPaymentReceipt(bookingId) {
       `/api/admin/bookings/${encodeURIComponent(bookingId)}/payment-receipt`,
       {
         method:"GET",
-        headers:{
-          "x-admin-key":currentAdminKey
-        },
+        headers:{ "x-admin-key":currentAdminKey },
         cache:"no-store"
       }
     );
@@ -1217,30 +1096,24 @@ async function viewPaymentReceipt(bookingId) {
 
     const blob = await response.blob();
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(blob.type)) {
+    if (!["image/jpeg","image/png","image/webp"].includes(blob.type)) {
       throw new Error("The server returned an unsupported receipt image.");
     }
 
     currentReceiptObjectUrl = URL.createObjectURL(blob);
-
     $("receiptModalImage").src = currentReceiptObjectUrl;
     $("receiptModalImage").classList.remove("hidden");
-
-    showMessage("receiptModalMessage", "Receipt loaded successfully.", "good");
+    showMessage("receiptModalMessage","Receipt loaded successfully.","good");
 
   } catch (error) {
-    showMessage("receiptModalMessage", error.message, "error");
+    showMessage("receiptModalMessage",error.message,"error");
   }
 }
 
-// --------------------------------------------------
-// ADMIN: VIEW AND MANAGE BOOKING REQUESTS
-// --------------------------------------------------
-
+// ADMIN VIEW AND MANAGE BOOKINGS
 async function loadAdminBookings() {
-  const data = await api("/api/admin/bookings", {}, true);
+  const data = await api("/api/admin/bookings",{},true);
   const container = $("adminBookings");
-
   container.innerHTML = "";
 
   if (!data.bookings || !data.bookings.length) {
@@ -1258,18 +1131,15 @@ async function loadAdminBookings() {
 
     card.innerHTML = `
       <h3>${escapeHTML(booking.reference)}</h3>
-
       <p><strong>Customer:</strong> ${escapeHTML(booking.customer?.name)}</p>
       <p><strong>Email:</strong> ${escapeHTML(booking.customer?.email)}</p>
       <p><strong>Phone:</strong> ${escapeHTML(booking.customer?.phone)}</p>
-
       <p><strong>Route:</strong> ${escapeHTML(itinerary.origin || "—")} → ${escapeHTML(itinerary.destination || "—")}</p>
       <p><strong>Departure:</strong> ${escapeHTML(itinerary.departureDate || "—")}</p>
       <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
       <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
       <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
-
-      <p><strong>Current amount:</strong> ${money(booking.totalAmount, booking.currency)}</p>
+      <p><strong>Current amount:</strong> ${money(booking.totalAmount,booking.currency)}</p>
       <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
       <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
       <p><strong>Customer notes:</strong> ${escapeHTML(booking.notes || "None")}</p>
@@ -1288,38 +1158,29 @@ async function loadAdminBookings() {
           ${proof.receipt ? `
             <p><strong>Receipt image:</strong> Uploaded</p>
             <button type="button" class="viewReceiptButton">View Payment Receipt</button>
-          ` : `
-            <p>No receipt image is attached to this payment evidence.</p>
-          `}
+          ` : `<p>No receipt image is attached to this payment evidence.</p>`}
         </div>
       ` : ""}
 
       <div class="admin-card">
         <h3>Confirm fare and send payment details</h3>
-
         <form class="sendDetailsForm">
           <label>Confirmed amount</label>
           <input name="amount" type="number" min="0.01" step="0.01" value="${booking.totalAmount ? escapeHTML(booking.totalAmount) : ""}" required>
-
           <label>Currency</label>
           <select name="currency" required>
             ${["NGN","USD","GBP","EUR","CAD","AUD","ILS"].map(currency =>
               `<option value="${currency}" ${booking.currency === currency ? "selected" : ""}>${currency}</option>`
             ).join("")}
           </select>
-
           <label>Bank name</label>
           <input name="bankName" required>
-
           <label>Account name</label>
           <input name="accountName" required>
-
           <label>Account number</label>
           <input name="accountNumber" required inputmode="numeric" maxlength="40">
-
           <label>Payment instructions (optional)</label>
           <textarea name="instructions" rows="2" placeholder="Include booking reference in transfer narration"></textarea>
-
           <button type="submit">Send Payment Details to Customer</button>
         </form>
 
@@ -1341,7 +1202,6 @@ async function loadAdminBookings() {
         <div class="admin-conversation">
           <h3>Customer conversation</h3>
           <p class="receipt-help">Read the customer's messages and reply directly from this dashboard.</p>
-
           <div class="chat-thread adminChatThread">
             ${
               messages.length
@@ -1370,25 +1230,19 @@ async function loadAdminBookings() {
             <button type="submit">Send Reply to Customer</button>
           </form>
         </div>
-
         <p class="message adminCardMessage"></p>
       </div>
     `;
 
     const message = card.querySelector(".adminCardMessage");
-
     const viewReceiptButton = card.querySelector(".viewReceiptButton");
 
     if (viewReceiptButton) {
-      viewReceiptButton.addEventListener("click", () => {
-        viewPaymentReceipt(booking.id);
-      });
+      viewReceiptButton.addEventListener("click",() => viewPaymentReceipt(booking.id));
     }
 
-    // Admin sends payment instructions.
-    card.querySelector(".sendDetailsForm").addEventListener("submit", async event => {
+    card.querySelector(".sendDetailsForm").addEventListener("submit",async event => {
       event.preventDefault();
-
       const form = event.currentTarget;
       const button = form.querySelector("button");
       button.disabled = true;
@@ -1405,20 +1259,16 @@ async function loadAdminBookings() {
           },
           true
         );
-
         message.textContent = result.message;
         await loadAdminBookings();
-
       } catch (error) {
         message.textContent = error.message;
         button.disabled = false;
       }
     });
 
-    // Admin replies to the customer.
-    card.querySelector(".adminReplyForm").addEventListener("submit", async event => {
+    card.querySelector(".adminReplyForm").addEventListener("submit",async event => {
       event.preventDefault();
-
       const form = event.currentTarget;
       const button = form.querySelector("button");
       const textarea = form.querySelector("textarea");
@@ -1441,17 +1291,15 @@ async function loadAdminBookings() {
           },
           true
         );
-
         message.textContent = result.message || "Your reply has been saved.";
         await loadAdminBookings();
-
       } catch (error) {
         message.textContent = error.message;
         button.disabled = false;
       }
     });
 
-    card.querySelector(".markPaidButton").addEventListener("click", async () => {
+    card.querySelector(".markPaidButton").addEventListener("click",async () => {
       if (!confirm("Only continue after checking that the money has actually arrived in your bank account. Mark this payment as paid?")) return;
 
       try {
@@ -1463,16 +1311,14 @@ async function loadAdminBookings() {
           },
           true
         );
-
         message.textContent = result.message;
         await loadAdminBookings();
-
       } catch (error) {
         message.textContent = error.message;
       }
     });
 
-    card.querySelector(".rejectPaymentButton").addEventListener("click", async () => {
+    card.querySelector(".rejectPaymentButton").addEventListener("click",async () => {
       if (!confirm("Reject this payment evidence?")) return;
 
       try {
@@ -1484,16 +1330,14 @@ async function loadAdminBookings() {
           },
           true
         );
-
         message.textContent = result.message;
         await loadAdminBookings();
-
       } catch (error) {
         message.textContent = error.message;
       }
     });
 
-    card.querySelector(".updateStatusButton").addEventListener("click", async () => {
+    card.querySelector(".updateStatusButton").addEventListener("click",async () => {
       const status = card.querySelector(".bookingStatusSelect").value;
 
       try {
@@ -1505,10 +1349,8 @@ async function loadAdminBookings() {
           },
           true
         );
-
         message.textContent = result.message;
         await loadAdminBookings();
-
       } catch (error) {
         message.textContent = error.message;
       }
@@ -1518,17 +1360,14 @@ async function loadAdminBookings() {
   });
 }
 
-// --------------------------------------------------
 // RESTORE ADMIN SESSION FOR THIS TAB
-// --------------------------------------------------
-
 if (currentAdminKey) {
   $("adminKey").value = currentAdminKey;
 
   loadAdminBookings()
     .then(() => {
       $("adminDashboard").classList.remove("hidden");
-      showMessage("adminMessage", "Admin dashboard connected.", "good");
+      showMessage("adminMessage","Admin dashboard connected.","good");
     })
     .catch(() => {
       currentAdminKey = "";
@@ -1536,15 +1375,22 @@ if (currentAdminKey) {
     });
 }
 
-// Set initial fare estimate.
+// SHOW ADMIN LOGIN ONLY ON THE PRIVATE /admin PAGE
+const currentPath = window.location.pathname.replace(/\/+$/,"");
+
+if (currentPath === "/admin") {
+  $("adminSection").classList.remove("hidden");
+}
+
+// INITIAL FARE ESTIMATE
 updateFareEstimate();
 
-// Set date restrictions.
-const today = new Date().toISOString().slice(0, 10);
+// DATE RESTRICTIONS
+const today = new Date().toISOString().slice(0,10);
 $("departureDate").min = today;
 $("returnDate").min = today;
 
-$("departureDate").addEventListener("change", () => {
+$("departureDate").addEventListener("change",() => {
   $("returnDate").min = $("departureDate").value || today;
 });
 </script>
