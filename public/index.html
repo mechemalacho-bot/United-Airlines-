@@ -226,12 +226,107 @@ button.success { background:#087a4b; }
 .receipt-modal-header h3 { margin:0; }
 .receipt-modal-close { background:#e8eef7 !important; color:var(--navy) !important; }
 
+/* CUSTOMER AND ADMIN MESSAGE CONVERSATIONS */
+.conversation {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:15px;
+  margin-top:15px;
+}
+.conversation-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:12px;
+}
+.conversation-heading h3 { margin:0; }
+.chat-thread {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  max-height:380px;
+  overflow-y:auto;
+  padding:12px;
+  background:#f5f8fc;
+  border-radius:9px;
+  border:1px solid var(--border);
+}
+.chat-message {
+  max-width:88%;
+  padding:11px 13px;
+  border-radius:12px;
+  overflow-wrap:anywhere;
+}
+.chat-message.customer {
+  align-self:flex-end;
+  background:#e2efff;
+  border:1px solid #c8defb;
+}
+.chat-message.admin {
+  align-self:flex-start;
+  background:#e7f5ed;
+  border:1px solid #c8e7d5;
+}
+.chat-sender {
+  display:block;
+  font-size:11px;
+  font-weight:800;
+  color:var(--navy);
+  margin-bottom:4px;
+}
+.chat-text {
+  white-space:pre-wrap;
+  font-size:14px;
+}
+.chat-meta {
+  display:block;
+  color:var(--muted);
+  font-size:10px;
+  margin-top:6px;
+}
+.chat-empty {
+  color:var(--muted);
+  font-size:13px;
+  text-align:center;
+  padding:18px 8px;
+}
+.chat-form {
+  margin-top:13px;
+}
+.chat-form textarea {
+  min-height:90px;
+  resize:vertical;
+}
+.chat-form button {
+  margin-top:9px;
+  width:100%;
+}
+.chat-limit {
+  color:var(--muted);
+  font-size:11px;
+  margin-top:5px;
+}
+.admin-conversation {
+  margin-top:18px;
+  border-top:1px solid var(--border);
+  padding-top:15px;
+}
+.admin-conversation .chat-thread {
+  max-height:300px;
+}
+.admin-conversation .chat-form button {
+  width:auto;
+}
 @media(max-width:650px) {
   .grid { grid-template-columns:1fr; }
   .fare-grid { grid-template-columns:1fr; }
   .panel { padding:19px; }
   .hero { padding-top:45px; }
   header { align-items:flex-start; flex-direction:column; }
+  .chat-message { max-width:96%; }
 }
 </style>
 </head>
@@ -387,7 +482,7 @@ button.success { background:#087a4b; }
 
 <section class="panel" id="customerPaymentSection">
   <h2>Booking and payment status</h2>
-  <p class="intro">Use your booking reference and email address to check your request, receive payment instructions or submit a transfer reference.</p>
+  <p class="intro">Use your booking reference and email address to check your request, receive payment instructions, submit a transfer reference or message our team.</p>
 
   <form id="lookupForm">
     <div class="grid">
@@ -461,8 +556,6 @@ const $ = id => document.getElementById(id);
 let currentAdminKey = sessionStorage.getItem("skynexaAdminKey") || "";
 let currentReceiptObjectUrl = null;
 
-// Advertised cabin prices per passenger in USD.
-// The backend independently calculates and validates booking totals.
 const CABIN_FARES_USD = {
   economy: 2640.76,
   premium_economy: 2970.00,
@@ -517,6 +610,16 @@ function money(amount, currency) {
   } catch {
     return `${currency || "USD"} ${value.toFixed(2)}`;
   }
+}
+
+function displayDate(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return date.toLocaleString();
 }
 
 function showMessage(id, message, type = "") {
@@ -674,6 +777,9 @@ async function lookupBooking(reference, email) {
     renderCustomerBooking(data.booking, reference, email);
     showMessage("customerPaymentMessage", "Booking record found.", "good");
 
+    // Retrieve the latest conversation from the server.
+    await loadCustomerMessages(reference, email);
+
   } catch (error) {
     showMessage("customerPaymentMessage", error.message, "error");
   }
@@ -687,6 +793,113 @@ $("lookupForm").addEventListener("submit", async event => {
     $("lookupEmail").value.trim()
   );
 });
+
+// --------------------------------------------------
+// CUSTOMER MESSAGES
+// --------------------------------------------------
+
+function renderConversation(messages, containerId, adminView = false) {
+  const container = $(containerId);
+  if (!container) return;
+
+  if (!Array.isArray(messages) || messages.length === 0) {
+    container.innerHTML = `
+      <div class="chat-empty">
+        No messages yet. You can send a message below.
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = messages.map(item => {
+    const sender = String(item.sender || item.from || "").toLowerCase();
+    const isAdmin = sender === "admin" || sender === "staff";
+    const messageClass = isAdmin ? "admin" : "customer";
+    const senderLabel = isAdmin ? "SkyNexa Air" : "Customer";
+    const content = item.message || item.text || "";
+    const date = item.createdAt || item.timestamp || item.date || "";
+
+    return `
+      <div class="chat-message ${messageClass}">
+        <span class="chat-sender">${senderLabel}</span>
+        <div class="chat-text">${escapeHTML(content)}</div>
+        <span class="chat-meta">${escapeHTML(displayDate(date))}</span>
+      </div>
+    `;
+  }).join("");
+
+  container.scrollTop = container.scrollHeight;
+}
+
+async function loadCustomerMessages(reference, email) {
+  const thread = $("customerChatThread");
+  if (!thread) return;
+
+  thread.innerHTML = `<div class="chat-empty">Loading conversation...</div>`;
+
+  try {
+    const data = await api(
+      `/api/bookings/${encodeURIComponent(reference)}/messages?email=${encodeURIComponent(email)}`
+    );
+
+    const messages = data.messages || data.booking?.messages || [];
+
+    renderConversation(messages, "customerChatThread");
+
+  } catch (error) {
+    thread.innerHTML = `
+      <div class="chat-empty">
+        Could not load messages: ${escapeHTML(error.message)}
+      </div>
+    `;
+  }
+}
+
+async function sendCustomerMessage(reference, email, message, button, statusElement) {
+  const cleanMessage = String(message || "").trim();
+
+  if (!cleanMessage) {
+    statusElement.textContent = "Please enter a message.";
+    statusElement.className = "message error";
+    return;
+  }
+
+  if (cleanMessage.length > 2000) {
+    statusElement.textContent = "Your message cannot exceed 2,000 characters.";
+    statusElement.className = "message error";
+    return;
+  }
+
+  button.disabled = true;
+  statusElement.textContent = "Sending your message...";
+  statusElement.className = "message";
+
+  try {
+    const result = await api(
+      `/api/bookings/${encodeURIComponent(reference)}/messages`,
+      {
+        method:"POST",
+        body:JSON.stringify({
+          email,
+          message:cleanMessage
+        })
+      }
+    );
+
+    statusElement.textContent = result.message || "Your message has been sent.";
+    statusElement.className = "message good";
+
+    $("customerChatInput").value = "";
+
+    await loadCustomerMessages(reference, email);
+
+  } catch (error) {
+    statusElement.textContent = error.message;
+    statusElement.className = "message error";
+  } finally {
+    button.disabled = false;
+  }
+}
 
 // --------------------------------------------------
 // CUSTOMER BOOKING DETAILS AND PAYMENT
@@ -771,13 +984,38 @@ function renderCustomerBooking(booking, reference, email) {
     `;
   }
 
+  // Customer conversation is always available after booking lookup.
   html += `
+      <div class="conversation">
+        <div class="conversation-heading">
+          <h3>Messages with SkyNexa Air</h3>
+          <span class="status-pill">Private conversation</span>
+        </div>
+
+        <p class="receipt-help">
+          Send a question or follow-up about this booking. Our team can reply here.
+        </p>
+
+        <div id="customerChatThread" class="chat-thread">
+          <div class="chat-empty">Loading conversation...</div>
+        </div>
+
+        <form id="customerChatForm" class="chat-form">
+          <label for="customerChatInput">Your message</label>
+          <textarea id="customerChatInput" maxlength="2000" required placeholder="Type your message to SkyNexa Air..."></textarea>
+          <p class="chat-limit">Maximum 2,000 characters.</p>
+          <button type="submit" id="customerChatButton">Send Message</button>
+          <p id="customerChatStatus" class="message" role="status"></p>
+        </form>
+      </div>
+
       <p class="notice">A submitted transfer reference or receipt is not payment confirmation. SkyNexa Air must verify that funds have actually arrived before marking payment as paid. Payment does not itself issue an airline ticket. Your ticket is only confirmed after the supplier booking succeeds and the ticket is issued.</p>
     </div>
   `;
 
   $("customerPaymentDetails").innerHTML = html;
 
+  // Request payment details.
   const requestButton = $("requestPaymentButton");
 
   if (requestButton) {
@@ -805,6 +1043,22 @@ function renderCustomerBooking(booking, reference, email) {
     });
   }
 
+  // Customer sends a new message.
+  const customerChatForm = $("customerChatForm");
+
+  customerChatForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    await sendCustomerMessage(
+      reference,
+      email,
+      $("customerChatInput").value,
+      $("customerChatButton"),
+      $("customerChatStatus")
+    );
+  });
+
+  // Receipt image selection and preview.
   const receiptFile = $("receiptFile");
 
   if (receiptFile) {
@@ -1000,6 +1254,7 @@ async function loadAdminBookings() {
 
     const proof = booking.paymentProof;
     const itinerary = booking.itinerary || booking.flight || {};
+    const messages = Array.isArray(booking.messages) ? booking.messages : [];
 
     card.innerHTML = `
       <h3>${escapeHTML(booking.reference)}</h3>
@@ -1083,6 +1338,39 @@ async function loadAdminBookings() {
           <button type="button" class="updateStatusButton">Update Booking Status</button>
         </div>
 
+        <div class="admin-conversation">
+          <h3>Customer conversation</h3>
+          <p class="receipt-help">Read the customer's messages and reply directly from this dashboard.</p>
+
+          <div class="chat-thread adminChatThread">
+            ${
+              messages.length
+                ? messages.map(item => {
+                    const sender = String(item.sender || item.from || "").toLowerCase();
+                    const isAdmin = sender === "admin" || sender === "staff";
+                    const content = item.message || item.text || "";
+                    const date = item.createdAt || item.timestamp || item.date || "";
+
+                    return `
+                      <div class="chat-message ${isAdmin ? "admin" : "customer"}">
+                        <span class="chat-sender">${isAdmin ? "SkyNexa Air" : "Customer"}</span>
+                        <div class="chat-text">${escapeHTML(content)}</div>
+                        <span class="chat-meta">${escapeHTML(displayDate(date))}</span>
+                      </div>
+                    `;
+                  }).join("")
+                : `<div class="chat-empty">No messages from this customer yet.</div>`
+            }
+          </div>
+
+          <form class="adminReplyForm chat-form">
+            <label>Reply to customer</label>
+            <textarea name="message" maxlength="2000" required placeholder="Write your reply to this customer..."></textarea>
+            <p class="chat-limit">Maximum 2,000 characters.</p>
+            <button type="submit">Send Reply to Customer</button>
+          </form>
+        </div>
+
         <p class="message adminCardMessage"></p>
       </div>
     `;
@@ -1097,6 +1385,7 @@ async function loadAdminBookings() {
       });
     }
 
+    // Admin sends payment instructions.
     card.querySelector(".sendDetailsForm").addEventListener("submit", async event => {
       event.preventDefault();
 
@@ -1118,6 +1407,42 @@ async function loadAdminBookings() {
         );
 
         message.textContent = result.message;
+        await loadAdminBookings();
+
+      } catch (error) {
+        message.textContent = error.message;
+        button.disabled = false;
+      }
+    });
+
+    // Admin replies to the customer.
+    card.querySelector(".adminReplyForm").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const form = event.currentTarget;
+      const button = form.querySelector("button");
+      const textarea = form.querySelector("textarea");
+      const reply = textarea.value.trim();
+
+      if (!reply) {
+        message.textContent = "Please enter a reply before sending.";
+        return;
+      }
+
+      button.disabled = true;
+      message.textContent = "Sending reply...";
+
+      try {
+        const result = await api(
+          `/api/admin/bookings/${encodeURIComponent(booking.id)}/messages`,
+          {
+            method:"POST",
+            body:JSON.stringify({ message:reply })
+          },
+          true
+        );
+
+        message.textContent = result.message || "Your reply has been saved.";
         await loadAdminBookings();
 
       } catch (error) {
