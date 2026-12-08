@@ -209,7 +209,10 @@ function readData() {
             ...booking,
             paymentStatus: booking.paymentStatus || "not_requested",
             paymentDetails: booking.paymentDetails || null,
-            paymentProof: booking.paymentProof || null
+            paymentProof: booking.paymentProof || null,
+            messages: Array.isArray(booking.messages)
+              ? booking.messages
+              : []
           }))
         : []
     };
@@ -381,6 +384,7 @@ app.get("/api/health", (req, res) => {
     bookingSystem: "Manual booking requests and payment instructions",
     cabinFares: CABIN_FARES_USD,
     receiptUploads: "enabled",
+    messaging: "enabled",
     emailNotifications: RESEND_API_KEY ? "configured" : "not_configured"
   });
 });
@@ -709,6 +713,7 @@ app.post("/api/bookings", (req, res) => {
       paymentStatus: "not_requested",
       paymentDetails: null,
       paymentProof: null,
+      messages: [],
       createdAt: new Date().toISOString()
     };
 
@@ -821,6 +826,8 @@ app.get("/api/bookings/:reference", (req, res) => {
     });
   }
 
+  res.setHeader("Cache-Control", "no-store");
+
   res.json({
     success: true,
 
@@ -840,6 +847,10 @@ app.get("/api/bookings/:reference", (req, res) => {
       paymentStatus: booking.paymentStatus,
       paymentDetails: booking.paymentDetails,
 
+      messages: Array.isArray(booking.messages)
+        ? booking.messages
+        : [],
+
       paymentProof: booking.paymentProof
         ? {
             submittedAt: booking.paymentProof.submittedAt,
@@ -858,6 +869,178 @@ app.get("/api/bookings/:reference", (req, res) => {
     }
   });
 });
+
+// --------------------------------------------------
+// CUSTOMER: VIEW BOOKING CONVERSATION
+// --------------------------------------------------
+
+app.get("/api/bookings/:reference/messages", (req, res) => {
+  const email = clean(req.query.email, 180).toLowerCase();
+
+  if (!email) {
+    return res.status(400).json({
+      success: false,
+      error: "Email address is required."
+    });
+  }
+
+  const { booking } = findCustomerBooking(req.params.reference, email);
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      error: "Booking reference or email was not found."
+    });
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+
+  res.json({
+    success: true,
+    messages: Array.isArray(booking.messages)
+      ? booking.messages
+      : []
+  });
+});
+
+// --------------------------------------------------
+// CUSTOMER: SEND FOLLOW-UP MESSAGE
+// --------------------------------------------------
+
+app.post("/api/bookings/:reference/messages", (req, res) => {
+  const email = clean(req.body.email, 180).toLowerCase();
+  const message = clean(req.body.message, 2000);
+
+  if (!email || message.length < 2) {
+    return res.status(400).json({
+      success: false,
+      error: "Enter your email address and a message."
+    });
+  }
+
+  const { data, booking } = findCustomerBooking(
+    req.params.reference,
+    email
+  );
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      error: "Booking reference or email was not found."
+    });
+  }
+
+  if (!Array.isArray(booking.messages)) {
+    booking.messages = [];
+  }
+
+  const newMessage = {
+    id: crypto.randomUUID(),
+    sender: "customer",
+    message,
+    createdAt: new Date().toISOString(),
+    read: false
+  };
+
+  booking.messages.push(newMessage);
+  writeData(data);
+
+  res.status(201).json({
+    success: true,
+    message: "Your message has been sent to SkyNexa Air.",
+    item: newMessage
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: REPLY TO CUSTOMER MESSAGE
+// --------------------------------------------------
+
+app.post(
+  "/api/admin/bookings/:id/messages",
+  requireAdmin,
+  async (req, res) => {
+    const message = clean(req.body.message, 2000);
+
+    if (message.length < 2) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter a message before sending."
+      });
+    }
+
+    const data = readData();
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking request not found."
+      });
+    }
+
+    if (!Array.isArray(booking.messages)) {
+      booking.messages = [];
+    }
+
+    const reply = {
+      id: crypto.randomUUID(),
+      sender: "admin",
+      message,
+      createdAt: new Date().toISOString(),
+      read: false
+    };
+
+    booking.messages.push(reply);
+
+    // Save the reply before attempting email delivery.
+    writeData(data);
+
+    let emailSent = false;
+    let emailError = null;
+
+    try {
+      await sendSkyNexaEmail({
+        to: booking.customer.email,
+        subject: `SkyNexa Air — New response for ${booking.reference}`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172033">
+            <div style="background:#071b35;padding:24px;color:white">
+              <h1>SkyNexa Air</h1>
+              <p>Booking support response</p>
+            </div>
+            <div style="padding:24px">
+              <h2>A new message is available</h2>
+              <p>Your booking reference:
+                <strong>${escapeEmailHtml(booking.reference)}</strong>
+              </p>
+              <div style="background:#f2f5f9;padding:18px;border-radius:10px;white-space:pre-wrap">
+                ${escapeEmailHtml(message)}
+              </div>
+              <p>Visit the SkyNexa Air website and check your booking to view your conversation.</p>
+            </div>
+          </div>
+        `
+      });
+
+      emailSent = true;
+    } catch (error) {
+      console.error("Customer reply email failed:", error);
+      emailError = clean(error.message, 300);
+    }
+
+    res.status(201).json({
+      success: true,
+      message: emailSent
+        ? "Your reply has been saved and the email was accepted by Resend."
+        : "Your reply has been saved, but the email could not be sent.",
+      emailSent,
+      emailError
+    });
+  }
+);
 
 // --------------------------------------------------
 // CUSTOMER: SUBMIT TRANSFER REFERENCE AND RECEIPT PHOTO
@@ -1096,6 +1279,10 @@ app.delete("/api/admin/flights/:id", requireAdmin, (req, res) => {
 app.get("/api/admin/bookings", requireAdmin, (req, res) => {
   const bookings = readData().bookings.map(booking => ({
     ...booking,
+
+    messages: Array.isArray(booking.messages)
+      ? booking.messages
+      : [],
 
     paymentProof: booking.paymentProof
       ? {
