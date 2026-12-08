@@ -11,6 +11,9 @@ const PORT = process.env.PORT || 10000;
 
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
 const DUFFEL_ACCESS_TOKEN = process.env.DUFFEL_ACCESS_TOKEN || "";
+const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+const RESEND_FROM_EMAIL =
+  process.env.RESEND_FROM_EMAIL || "SkyNexa Air <onboarding@resend.dev>";
 
 // FIXED CABIN FARES PER PASSENGER, FOR ALL DESTINATIONS
 const CABIN_FARES_USD = {
@@ -29,6 +32,87 @@ const RECEIPTS_DIR = path.join(DATA_DIR, "payment-receipts");
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 
 app.use(express.json({ limit: "8mb" }));
+
+// --------------------------------------------------
+// RESEND EMAIL NOTIFICATIONS
+// --------------------------------------------------
+
+function escapeEmailHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+async function sendSkyNexaEmail({ to, subject, html }) {
+  if (!RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is missing from Render.");
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      from: RESEND_FROM_EMAIL,
+      to: [to],
+      subject,
+      html
+    })
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Resend could not send the email.");
+  }
+
+  return result;
+}
+
+function createPaymentEmail(booking) {
+  const details = booking.paymentDetails;
+
+  return `
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172033">
+      <div style="background:#071b35;padding:25px;color:white">
+        <h1 style="margin:0">SkyNexa Air</h1>
+        <p>Payment instructions for your booking</p>
+      </div>
+
+      <div style="padding:24px">
+        <h2>Bank details provided</h2>
+        <p>Hello ${escapeEmailHtml(booking.customer.name)},</p>
+
+        <p>Your payment instructions are now available for booking
+        <strong>${escapeEmailHtml(booking.reference)}</strong>.</p>
+
+        <div style="background:#f2f5f9;padding:18px;border-radius:10px">
+          <p><strong>Bank:</strong> ${escapeEmailHtml(details.bankName)}</p>
+          <p><strong>Account name:</strong> ${escapeEmailHtml(details.accountName)}</p>
+          <p><strong>Account number:</strong> ${escapeEmailHtml(details.accountNumber)}</p>
+          <p><strong>Amount:</strong> ${escapeEmailHtml(formatMoney(details.amount, details.currency))}</p>
+          <p><strong>Instructions:</strong> ${escapeEmailHtml(details.instructions || "Please use your booking reference as the payment description.")}</p>
+        </div>
+
+        <p>Please visit the SkyNexa Air website and check your booking using your booking reference and email address.</p>
+
+        <p><strong>Important:</strong> Receiving these payment details does not confirm your ticket. Payment must be manually verified, and your flight must be successfully booked and ticketed.</p>
+
+        <p>Thank you for choosing SkyNexa Air.</p>
+      </div>
+    </div>
+  `;
+}
+
+// --------------------------------------------------
+// CURRENCY SETTINGS
+// --------------------------------------------------
 
 const CURRENCIES = {
   US: "USD", NG: "NGN", GB: "GBP", IL: "ILS", CA: "CAD", AU: "AUD",
@@ -164,7 +248,6 @@ function decodeReceipt(dataUrl) {
 
   const mimeType = match[1];
   const base64 = match[2];
-
   const buffer = Buffer.from(base64, "base64");
 
   if (!buffer.length || buffer.length > MAX_RECEIPT_BYTES) {
@@ -297,8 +380,51 @@ app.get("/api/health", (req, res) => {
     service: "SkyNexa Air",
     bookingSystem: "Manual booking requests and payment instructions",
     cabinFares: CABIN_FARES_USD,
-    receiptUploads: "enabled"
+    receiptUploads: "enabled",
+    emailNotifications: RESEND_API_KEY ? "configured" : "not_configured"
   });
+});
+
+// --------------------------------------------------
+// ADMIN: TEST RESEND EMAIL
+// --------------------------------------------------
+
+app.post("/api/admin/test-email", requireAdmin, async (req, res) => {
+  const to = clean(req.body.to, 180).toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    return res.status(400).json({
+      success: false,
+      error: "Enter a valid test recipient email address."
+    });
+  }
+
+  try {
+    const result = await sendSkyNexaEmail({
+      to,
+      subject: "SkyNexa Air — Email Test",
+      html: `
+        <div style="font-family:Arial,sans-serif;padding:25px">
+          <h1>SkyNexa Air</h1>
+          <h2>Email test successful</h2>
+          <p>Your SkyNexa Air email notification connection is working.</p>
+        </div>
+      `
+    });
+
+    res.json({
+      success: true,
+      message: "Test email accepted by Resend.",
+      emailId: result.id || null
+    });
+  } catch (error) {
+    console.error("Test email error:", error);
+
+    res.status(502).json({
+      success: false,
+      error: clean(error.message, 300)
+    });
+  }
 });
 
 // --------------------------------------------------
@@ -1035,10 +1161,10 @@ app.get("/api/admin/bookings/:id/payment-receipt", requireAdmin, (req, res) => {
 });
 
 // --------------------------------------------------
-// ADMIN: SEND PAYMENT DETAILS AND SET FINAL AMOUNT
+// ADMIN: SEND PAYMENT DETAILS AND EMAIL CUSTOMER
 // --------------------------------------------------
 
-app.post("/api/admin/bookings/:id/payment-details", requireAdmin, (req, res) => {
+app.post("/api/admin/bookings/:id/payment-details", requireAdmin, async (req, res) => {
   const bankName = clean(req.body.bankName, 100);
   const accountName = clean(req.body.accountName, 120);
   const accountNumber = clean(req.body.accountNumber, 40);
@@ -1099,11 +1225,47 @@ app.post("/api/admin/bookings/:id/payment-details", requireAdmin, (req, res) => 
 
   booking.paymentStatus = "details_sent";
 
+  // Save payment details before sending email.
+  writeData(data);
+
+  let emailSent = false;
+  let emailError = null;
+
+  try {
+    const emailResult = await sendSkyNexaEmail({
+      to: booking.customer.email,
+      subject: `SkyNexa Air — Payment Details for ${booking.reference}`,
+      html: createPaymentEmail(booking)
+    });
+
+    emailSent = true;
+
+    booking.emailNotification = {
+      status: "sent",
+      sentAt: new Date().toISOString(),
+      messageId: emailResult.id || null
+    };
+  } catch (error) {
+    console.error("SkyNexa payment email error:", error);
+
+    emailError = error.message;
+
+    booking.emailNotification = {
+      status: "failed",
+      attemptedAt: new Date().toISOString(),
+      error: clean(error.message, 300)
+    };
+  }
+
   writeData(data);
 
   res.json({
     success: true,
-    message: "Payment amount and bank details have been saved and made available to the customer."
+    message: emailSent
+      ? "Bank details saved and customer email sent."
+      : "Bank details saved, but the email could not be sent. The customer can still view the details on the website.",
+    emailSent,
+    emailError
   });
 });
 
@@ -1335,4 +1497,5 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`SkyNexa Air running on port ${PORT}`);
   console.log(`Data directory: ${DATA_DIR}`);
   console.log(`Private receipt directory: ${RECEIPTS_DIR}`);
+  console.log(`Resend email: ${RESEND_API_KEY ? "configured" : "not configured"}`);
 });
