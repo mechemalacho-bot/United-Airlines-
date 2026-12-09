@@ -1196,3 +1196,402 @@ app.post("/api/admin/flights", requireAdmin, (req, res) => {
   const data = readData();
 
   const flight = {
+    id: crypto.randomUUID(),
+    airline: clean(airline, 120),
+    flightNumber: clean(flightNumber, 60),
+    origin: clean(origin, 10).toUpperCase(),
+    destination: clean(destination, 10).toUpperCase(),
+    departureDate: clean(departureDate, 30),
+    departureTime: clean(departureTime, 30),
+    arrivalTime: clean(arrivalTime, 30),
+    price: Number(amount.toFixed(2)),
+    currency: clean(currency, 5).toUpperCase(),
+    status,
+    source: "SkyNexa-managed listing",
+    verifiedAirlineInventory: false,
+    createdAt: new Date().toISOString()
+  };
+
+  data.flights.unshift(flight);
+  writeData(data);
+
+  res.status(201).json({
+    success: true,
+    message: "Flight listing created.",
+    flight
+  });
+});
+
+app.put("/api/admin/flights/:id", requireAdmin, (req, res) => {
+  const data = readData();
+  const flight = data.flights.find(item => item.id === req.params.id);
+
+  if (!flight) {
+    return res.status(404).json({
+      error: "Flight listing not found."
+    });
+  }
+
+  const allowed = [
+    "airline", "flightNumber", "origin", "destination",
+    "departureDate", "departureTime", "arrivalTime",
+    "price", "currency", "status"
+  ];
+
+  for (const field of allowed) {
+    if (req.body[field] !== undefined) {
+      flight[field] = req.body[field];
+    }
+  }
+
+  if (req.body.price !== undefined) {
+    const price = Number(req.body.price);
+
+    if (!Number.isFinite(price) || price <= 0) {
+      return res.status(400).json({
+        error: "Enter a valid flight price."
+      });
+    }
+
+    flight.price = Number(price.toFixed(2));
+  }
+
+  if (
+    req.body.status !== undefined &&
+    !["published", "draft", "cancelled"].includes(req.body.status)
+  ) {
+    return res.status(400).json({
+      error: "Invalid flight status."
+    });
+  }
+
+  if (req.body.origin !== undefined) {
+    flight.origin = clean(req.body.origin, 10).toUpperCase();
+  }
+
+  if (req.body.destination !== undefined) {
+    flight.destination = clean(req.body.destination, 10).toUpperCase();
+  }
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: "Flight listing updated.",
+    flight
+  });
+});
+
+app.delete("/api/admin/flights/:id", requireAdmin, (req, res) => {
+  const data = readData();
+  const before = data.flights.length;
+
+  data.flights = data.flights.filter(item => item.id !== req.params.id);
+
+  if (data.flights.length === before) {
+    return res.status(404).json({
+      error: "Flight listing not found."
+    });
+  }
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: "Flight listing deleted."
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: VIEW BOOKINGS
+// --------------------------------------------------
+
+app.get("/api/admin/bookings", requireAdmin, (req, res) => {
+  const bookings = readData().bookings.map(booking => ({
+    ...booking,
+
+    messages: Array.isArray(booking.messages)
+      ? booking.messages
+      : [],
+
+    paymentProof: booking.paymentProof
+      ? {
+          payerName: booking.paymentProof.payerName,
+          transferReference: booking.paymentProof.transferReference,
+          submittedAt: booking.paymentProof.submittedAt,
+
+          receipt: booking.paymentProof.receipt
+            ? {
+                submittedAt: booking.paymentProof.receipt.submittedAt,
+                mimeType: booking.paymentProof.receipt.mimeType,
+                size: booking.paymentProof.receipt.size
+              }
+            : null
+        }
+      : null
+  }));
+
+  res.json({
+    success: true,
+    bookings
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: VIEW A PRIVATE PAYMENT RECEIPT
+// --------------------------------------------------
+
+app.get("/api/admin/bookings/:id/payment-receipt", requireAdmin, (req, res) => {
+  const data = readData();
+  const booking = data.bookings.find(item => item.id === req.params.id);
+  const receipt = booking?.paymentProof?.receipt;
+
+  if (!receipt?.filename) {
+    return res.status(404).json({
+      success: false,
+      error: "No receipt photo was uploaded for this booking."
+    });
+  }
+
+  if (!/^[a-zA-Z0-9-]+\.(jpg|png|webp)$/.test(receipt.filename)) {
+    return res.status(400).json({
+      success: false,
+      error: "Receipt file reference is invalid."
+    });
+  }
+
+  const filepath = path.join(RECEIPTS_DIR, receipt.filename);
+
+  if (!fs.existsSync(filepath)) {
+    return res.status(404).json({
+      success: false,
+      error: "Receipt image is unavailable. Check your Render storage configuration."
+    });
+  }
+
+  res.setHeader("Content-Type", receipt.mimeType);
+  res.setHeader("Content-Disposition", "inline");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+
+  res.sendFile(filepath);
+});
+
+// --------------------------------------------------
+// ADMIN: CONFIRM SUPPLIER FARE FOR PAYSTACK
+// --------------------------------------------------
+
+app.post("/api/admin/bookings/:id/confirm-fare", requireAdmin, (req, res) => {
+  const amount = Number(req.body.amount);
+  const currency = clean(req.body.currency || "NGN", 5).toUpperCase();
+
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+    return res.status(400).json({
+      success: false,
+      error: "Enter a valid supplier-confirmed fare."
+    });
+  }
+
+  if (currency !== "NGN") {
+    return res.status(400).json({
+      success: false,
+      error: "Paystack checkout is currently configured for NGN payments only."
+    });
+  }
+
+  const data = readData();
+  const booking = data.bookings.find(item => item.id === req.params.id);
+
+  if (!booking) {
+    return res.status(404).json({ success: false, error: "Booking request not found." });
+  }
+
+  if (booking.paymentStatus === "paid") {
+    return res.status(409).json({ success: false, error: "This booking is already paid." });
+  }
+
+  booking.totalAmount = Number(amount.toFixed(2));
+  booking.currency = currency;
+  booking.fareType = "supplier_confirmed";
+  booking.paymentDetails = {
+    amount: booking.totalAmount,
+    currency,
+    supplierVerified: true,
+    paymentMethod: "paystack",
+    confirmedAt: new Date().toISOString()
+  };
+  booking.paymentStatus = "details_sent";
+  booking.paystackPayment = booking.paystackPayment || null;
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: "Supplier-confirmed fare saved. The customer can now pay securely with Paystack.",
+    amount: booking.totalAmount,
+    currency
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: SEND PAYMENT DETAILS AND EMAIL CUSTOMER
+// --------------------------------------------------
+
+app.post("/api/admin/bookings/:id/payment-details", requireAdmin, async (req, res) => {
+  const bankName = clean(req.body.bankName, 100);
+  const accountName = clean(req.body.accountName, 120);
+  const accountNumber = clean(req.body.accountNumber, 40);
+  const instructions = clean(req.body.instructions, 500);
+  const amount = Number(req.body.amount);
+  const currency = clean(req.body.currency || "NGN", 5).toUpperCase();
+
+  if (!bankName || !accountName || !accountNumber) {
+    return res.status(400).json({
+      success: false,
+      error: "Bank name, account name and account number are required."
+    });
+  }
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({
+      success: false,
+      error: "Enter the confirmed payment amount."
+    });
+  }
+
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return res.status(400).json({
+      success: false,
+      error: "Enter a valid three-letter currency code."
+    });
+  }
+
+  const data = readData();
+  const booking = data.bookings.find(item => item.id === req.params.id);
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      error: "Booking request not found."
+    });
+  }
+
+  if (booking.paymentStatus === "paid") {
+    return res.status(409).json({
+      success: false,
+      error: "This booking is already marked as paid."
+    });
+  }
+
+  booking.totalAmount = Number(amount.toFixed(2));
+  booking.currency = currency;
+
+  booking.paymentDetails = {
+    bankName,
+    accountName,
+    accountNumber,
+    instructions,
+    amount: booking.totalAmount,
+    currency,
+    supplierVerified: true,
+    paymentMethod: "manual_or_paystack",
+    sentAt: new Date().toISOString()
+  };
+
+  booking.paymentStatus = "details_sent";
+
+  // Save payment details before sending email.
+  writeData(data);
+
+  let emailSent = false;
+  let emailError = null;
+
+  try {
+    const emailResult = await sendSkyNexaEmail({
+      to: booking.customer.email,
+      subject: `SkyNexa Air — Payment Details for ${booking.reference}`,
+      html: createPaymentEmail(booking)
+    });
+
+    emailSent = true;
+
+    booking.emailNotification = {
+      status: "sent",
+      sentAt: new Date().toISOString(),
+      messageId: emailResult.id || null
+    };
+  } catch (error) {
+    console.error("SkyNexa payment email error:", error);
+
+    emailError = error.message;
+
+    booking.emailNotification = {
+      status: "failed",
+      attemptedAt: new Date().toISOString(),
+      error: clean(error.message, 300)
+    };
+  }
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: emailSent
+      ? "Bank details saved and customer email sent."
+      : "Bank details saved, but the email could not be sent. The customer can still view the details on the website.",
+    emailSent,
+    emailError
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: VERIFY PAYMENT MANUALLY
+// --------------------------------------------------
+
+app.patch("/api/admin/bookings/:id/payment-status", requireAdmin, (req, res) => {
+  const status = String(req.body.status || "");
+
+  if (!["paid", "rejected"].includes(status)) {
+    return res.status(400).json({
+      success: false,
+      error: "Payment status must be paid or rejected."
+    });
+  }
+
+  const data = readData();
+  const booking = data.bookings.find(item => item.id === req.params.id);
+
+  if (!booking) {
+    return res.status(404).json({
+      error: "Booking request not found."
+    });
+  }
+
+  if (status === "paid" && !booking.paymentProof) {
+    return res.status(409).json({
+      success: false,
+      error: "The customer must submit payment evidence before payment can be confirmed."
+    });
+  }
+
+  booking.paymentStatus = status;
+  booking.paymentVerifiedAt = new Date().toISOString();
+  booking.paymentVerifiedByAdmin = true;
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: status === "paid"
+      ? "Payment marked as paid. This does not itself issue an airline ticket."
+      : "Payment marked as rejected."
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: UPDATE BOOKING STATUS
+// --------------------------------------------------
+
+app.patch("/api/admin/bookings/:id/status", requireAdmin, (req, res) => {
+  const allowed = [
+    "pending", "under_review", "approved", "rejected", "cancelled"
+  ];
