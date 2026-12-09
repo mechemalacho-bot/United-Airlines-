@@ -1595,3 +1595,423 @@ app.patch("/api/admin/bookings/:id/status", requireAdmin, (req, res) => {
   const allowed = [
     "pending", "under_review", "approved", "rejected", "cancelled"
   ];
+// --------------------------------------------------
+// ADMIN: UPDATE BOOKING STATUS
+// --------------------------------------------------
+
+app.patch("/api/admin/bookings/:id/status", requireAdmin, (req, res) => {
+  const allowed = [
+    "pending", "under_review", "approved", "rejected", "cancelled"
+  ];
+
+  const status = String(req.body.status || "");
+
+  if (!allowed.includes(status)) {
+    return res.status(400).json({
+      error: "Invalid booking status."
+    });
+  }
+
+  const data = readData();
+  const booking = data.bookings.find(item => item.id === req.params.id);
+
+  if (!booking) {
+    return res.status(404).json({
+      error: "Booking request not found."
+    });
+  }
+
+  if (status === "approved" && booking.paymentStatus !== "paid") {
+    return res.status(409).json({
+      error: "Verify payment before approving this booking."
+    });
+  }
+
+  booking.status = status;
+  booking.updatedAt = new Date().toISOString();
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: "Booking request status updated.",
+    booking
+  });
+});
+
+// --------------------------------------------------
+// OPTIONAL DUFFEL SEARCH
+// --------------------------------------------------
+
+app.post("/api/flights/search", async (req, res) => {
+  try {
+    if (!DUFFEL_ACCESS_TOKEN) {
+      return res.status(503).json({
+        error: "Live flight search is not enabled."
+      });
+    }
+
+    const {
+      origin,
+      destination,
+      departureDate,
+      returnDate,
+      passengers = 1,
+      cabin = "economy"
+    } = req.body;
+
+    if (!origin || !destination || !departureDate) {
+      return res.status(400).json({
+        error: "Enter origin, destination and departure date."
+      });
+    }
+
+    const count = Number(passengers);
+
+    if (!Number.isInteger(count) || count < 1 || count > 9) {
+      return res.status(400).json({
+        error: "Passenger count must be between 1 and 9."
+      });
+    }
+
+    const selectedCabin = normalizeCabin(cabin);
+
+    if (!selectedCabin) {
+      return res.status(400).json({
+        error: "Please select a valid cabin class."
+      });
+    }
+
+    const slices = [{
+      origin: String(origin).toUpperCase(),
+      destination: String(destination).toUpperCase(),
+      departure_date: departureDate
+    }];
+
+    if (returnDate) {
+      slices.push({
+        origin: String(destination).toUpperCase(),
+        destination: String(origin).toUpperCase(),
+        departure_date: returnDate
+      });
+    }
+
+    const response = await fetch("https://api.duffel.com/air/offer_requests", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${DUFFEL_ACCESS_TOKEN}`,
+        "Duffel-Version": "v2",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        data: {
+          slices,
+          passengers: Array.from(
+            { length: count },
+            () => ({ type: "adult" })
+          ),
+          cabin_class: selectedCabin,
+          return_offers: true
+        }
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      return res.status(400).json({
+        error: "Flight provider search failed."
+      });
+    }
+
+    res.json({
+      success: true,
+      detectedCountry: getCountryCode(req),
+      displayCurrency: getCustomerCurrency(req),
+      selectedCabin,
+      offers: result.data?.offers || [],
+      message: "Supplier offers require verification and are not booking confirmations."
+    });
+  } catch (error) {
+    console.error("Flight search error:", error);
+
+    res.status(500).json({
+      error: "Unable to search flights."
+    });
+  }
+});
+
+// --------------------------------------------------
+// PAYSTACK LIVE CHECKOUT AND SERVER-SIDE VERIFICATION
+// --------------------------------------------------
+
+async function paystackRequest(endpoint, options = {}) {
+  if (!PAYSTACK_SECRET_KEY) {
+    throw new Error("PAYSTACK_SECRET_KEY is not configured in Render.");
+  }
+
+  const response = await fetch(`${PAYSTACK_API}${endpoint}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok || result.status !== true) {
+    throw new Error(clean(result.message || "Paystack request failed.", 300));
+  }
+
+  return result.data;
+}
+
+async function verifyAndRecordPaystackPayment(reference) {
+  const data = readData();
+
+  const booking = data.bookings.find(item =>
+    item.paystackPayment?.reference === reference
+  );
+
+  if (!booking) {
+    console.warn("Paystack reference does not match a SkyNexa booking.");
+    return { matched: false };
+  }
+
+  const expectedAmountKobo = Math.round(
+    Number(booking.paystackPayment.amount) * 100
+  );
+
+  const transaction = await paystackRequest(
+    `/transaction/verify/${encodeURIComponent(reference)}`,
+    { method: "GET" }
+  );
+
+  const valid =
+    transaction.status === "success" &&
+    transaction.reference === reference &&
+    transaction.amount === expectedAmountKobo &&
+    transaction.currency === "NGN" &&
+    String(transaction.customer?.email || "").toLowerCase() ===
+      String(booking.customer.email).toLowerCase();
+
+  if (!valid) {
+    booking.paystackPayment.lastVerification = {
+      status: transaction.status || "unverified",
+      verifiedAt: new Date().toISOString(),
+      amountMatched: transaction.amount === expectedAmountKobo,
+      currencyMatched: transaction.currency === "NGN",
+      emailMatched:
+        String(transaction.customer?.email || "").toLowerCase() ===
+        String(booking.customer.email).toLowerCase()
+    };
+
+    writeData(data);
+
+    return { matched: true, paid: false };
+  }
+
+  if (booking.paymentStatus !== "paid") {
+    booking.paymentStatus = "paid";
+    booking.paymentVerifiedAt = new Date().toISOString();
+    booking.paymentVerifiedBy = "paystack_server_verification";
+  }
+
+  booking.paystackPayment.status = "success";
+  booking.paystackPayment.channel = transaction.channel || null;
+  booking.paystackPayment.paidAt = transaction.paid_at || null;
+  booking.paystackPayment.transactionId = transaction.id || null;
+  booking.paystackPayment.verifiedAt = new Date().toISOString();
+  booking.paymentProof = booking.paymentProof || null;
+
+  writeData(data);
+
+  return {
+    matched: true,
+    paid: true,
+    bookingReference: booking.reference
+  };
+}
+
+app.post("/api/payments/initialize", async (req, res) => {
+  try {
+    const reference = clean(req.body.reference, 40).toUpperCase();
+    const email = clean(req.body.email, 180).toLowerCase();
+
+    if (!reference || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter your booking reference and booking email address."
+      });
+    }
+
+    if (!PAYSTACK_SECRET_KEY) {
+      return res.status(503).json({
+        success: false,
+        error: "Online payment is not configured yet. Please contact SkyNexa Air."
+      });
+    }
+
+    const data = readData();
+
+    const booking = data.bookings.find(item =>
+      String(item.reference).toUpperCase() === reference &&
+      String(item.customer?.email).toLowerCase() === email
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking reference or email was not found."
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(409).json({
+        success: false,
+        error: "This booking is already paid."
+      });
+    }
+
+    if (
+      !booking.paymentDetails?.supplierVerified ||
+      booking.paymentDetails.currency !== "NGN" ||
+      !Number.isFinite(Number(booking.paymentDetails.amount)) ||
+      Number(booking.paymentDetails.amount) <= 0
+    ) {
+      return res.status(409).json({
+        success: false,
+        error: "The supplier fare has not yet been confirmed. Please wait for SkyNexa Air."
+      });
+    }
+
+    const amount = Number(booking.paymentDetails.amount);
+    const amountKobo = Math.round(amount * 100);
+
+    if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: "The confirmed payment amount is invalid."
+      });
+    }
+
+    const payReference =
+      `SNX-${booking.id.replace(/-/g, "").slice(0, 12)}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+
+    const baseUrl =
+      PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`;
+
+    const callbackUrl = `${baseUrl}/?paystack=return`;
+
+    const initialized = await paystackRequest("/transaction/initialize", {
+      method: "POST",
+      body: JSON.stringify({
+        email: booking.customer.email,
+        amount: amountKobo,
+        currency: "NGN",
+        reference: payReference,
+        callback_url: callbackUrl,
+        metadata: {
+          booking_reference: booking.reference,
+          booking_id: booking.id,
+          service: "SkyNexa Air flight booking"
+        }
+      })
+    });
+
+    booking.paystackPayment = {
+      reference: initialized.reference,
+      amount,
+      amountKobo,
+      currency: "NGN",
+      status: "initialized",
+      initializedAt: new Date().toISOString()
+    };
+
+    writeData(data);
+
+    res.json({
+      success: true,
+      authorizationUrl: initialized.authorization_url,
+      accessCode: initialized.access_code,
+      reference: initialized.reference
+    });
+  } catch (error) {
+    console.error("Paystack initialization error:", error);
+
+    res.status(502).json({
+      success: false,
+      error: clean(error.message || "Unable to start Paystack checkout.", 300)
+    });
+  }
+});
+
+app.get("/api/payments/verify/:reference", async (req, res) => {
+  try {
+    const reference = clean(req.params.reference, 80);
+
+    if (!reference) {
+      return res.status(400).json({
+        success: false,
+        error: "Payment reference is required."
+      });
+    }
+
+    const result = await verifyAndRecordPaystackPayment(reference);
+
+    if (!result.matched) {
+      return res.status(404).json({
+        success: false,
+        error: "Payment reference was not found."
+      });
+    }
+
+    if (!result.paid) {
+      return res.status(402).json({
+        success: false,
+        paid: false,
+        message: "Paystack has not confirmed the expected payment. Do not treat this booking as paid."
+      });
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+
+    res.json({
+      success: true,
+      paid: true,
+      bookingReference: result.bookingReference,
+      message: "Payment verified successfully by Paystack."
+    });
+  } catch (error) {
+    console.error("Paystack verification error:", error);
+
+    res.status(502).json({
+      success: false,
+      error: clean(error.message || "Unable to verify payment.", 300)
+    });
+  }
+});
+
+// --------------------------------------------------
+// WEBSITE FILES
+// --------------------------------------------------
+
+app.use(express.static(path.join(__dirname, "public")));
+
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+// --------------------------------------------------
+// START SERVER
+// --------------------------------------------------
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`SkyNexa Air running on port ${PORT}`);
+  console.log(`Data directory: ${DATA_DIR}`);
+  console.log(`Private receipt directory: ${RECEIPTS_DIR}`);
+  console.log(`Resend email: ${RESEND_API_KEY ? "configured" : "not configured"}`);
+  console.log(`Paystack: ${PAYSTACK_SECRET_KEY ? "configured" : "not configured"}`);
+});
