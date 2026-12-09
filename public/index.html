@@ -4,1394 +4,384 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#071b35">
-<meta name="description" content="Submit your travel itinerary and request flight booking assistance with SkyNexa Air.">
+<meta name="description" content="Request international flight bookings with SkyNexa Air. Review supplier-confirmed fares and pay securely online.">
 <title>SkyNexa Air | Flight Booking</title>
 
 <style>
 :root {
   --navy:#071b35;
-  --blue:#1264d8;
-  --light:#f3f7fc;
+  --navy2:#102d50;
+  --blue:#1769aa;
+  --gold:#d7ad62;
+  --light:#f3f6fa;
+  --white:#fff;
   --text:#17263a;
-  --muted:#68788d;
-  --border:#dce5ef;
-  --green:#087a4b;
-  --red:#b42318;
+  --muted:#68778a;
+  --border:#dce3eb;
+  --green:#168653;
+  --red:#c33b43;
+  --shadow:0 12px 35px rgba(7,27,53,.09);
 }
-* { box-sizing:border-box; margin:0; padding:0; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
 body {
-  font-family:Arial,Helvetica,sans-serif;
+  margin:0;
   background:var(--light);
   color:var(--text);
+  font-family:Arial,Helvetica,sans-serif;
   line-height:1.6;
 }
+button,input,select,textarea { font:inherit; }
+button { cursor:pointer; }
 header {
   background:var(--navy);
   color:white;
-  padding:20px 6%;
+  padding:18px 6%;
   display:flex;
   justify-content:space-between;
   align-items:center;
+  gap:15px;
   flex-wrap:wrap;
-  gap:12px;
 }
-.brand { font-size:23px; font-weight:800; letter-spacing:1px; }
-header span { color:#c6d7ed; font-size:13px; }
+.brand {
+  font-size:22px;
+  font-weight:800;
+  letter-spacing:1px;
+}
+.brand span { color:var(--gold); }
+nav { display:flex; gap:20px; flex-wrap:wrap; }
+nav a {
+  color:#fff;
+  text-decoration:none;
+  font-size:14px;
+}
 .hero {
-  background:linear-gradient(120deg,#071b35,#1557a5);
-  color:white;
-  padding:60px 6% 80px;
+  background:linear-gradient(120deg,rgba(7,27,53,.97),rgba(16,45,80,.88));
+  color:#fff;
+  padding:65px 6%;
 }
-.hero-content { max-width:1100px; margin:auto; }
+.hero-inner { max-width:1100px; margin:auto; }
+.eyebrow {
+  color:var(--gold);
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:2px;
+  text-transform:uppercase;
+}
 .hero h1 {
-  font-size:clamp(32px,6vw,53px);
-  line-height:1.15;
-  max-width:720px;
-  margin-bottom:16px;
+  font-size:clamp(34px,6vw,58px);
+  line-height:1.12;
+  max-width:750px;
+  margin:15px 0;
 }
-.hero p { color:#d9e6f5; max-width:650px; }
-main { max-width:1100px; margin:-38px auto 60px; padding:0 18px; }
-.panel {
-  background:white;
-  padding:27px;
-  border-radius:15px;
+.hero p {
+  max-width:650px;
+  color:#d9e3ef;
+  font-size:16px;
+}
+.container {
+  width:min(1100px,92%);
+  margin:35px auto;
+}
+.card {
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:25px;
+  box-shadow:var(--shadow);
   margin-bottom:25px;
-  box-shadow:0 8px 30px rgba(7,27,53,.07);
 }
-h2,h3 { color:var(--navy); margin-bottom:8px; }
-.intro { color:var(--muted); margin-bottom:22px; font-size:14px; }
+.card h2 { margin-top:0; color:var(--navy); }
+.section-intro { color:var(--muted); margin-top:-8px; }
 .grid {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:16px;
 }
-label { display:block; font-size:13px; font-weight:700; margin-bottom:6px; }
-input,select,textarea {
+.field { margin-bottom:15px; }
+.field label {
+  display:block;
+  font-weight:700;
+  font-size:13px;
+  margin-bottom:7px;
+}
+.field input,.field select,.field textarea {
   width:100%;
-  padding:13px;
   border:1px solid var(--border);
-  border-radius:8px;
-  font-size:15px;
-  background:white;
+  border-radius:9px;
+  padding:13px;
+  background:#fff;
   color:var(--text);
+  outline:none;
 }
-input:focus,select:focus,textarea:focus {
-  outline:2px solid #b9d4fa;
+.field input:focus,.field select:focus,.field textarea:focus {
   border-color:var(--blue);
+  box-shadow:0 0 0 3px rgba(23,105,170,.1);
 }
-.full { grid-column:1/-1; }
-button {
+.field textarea { min-height:95px; resize:vertical; }
+.btn {
   border:0;
-  border-radius:8px;
+  border-radius:9px;
+  padding:13px 19px;
+  font-weight:800;
   background:var(--blue);
-  color:white;
-  padding:13px 18px;
-  font-size:14px;
-  font-weight:700;
-  cursor:pointer;
+  color:#fff;
 }
-button:disabled { opacity:.6; cursor:not-allowed; }
-button.secondary { background:#e8eef7; color:var(--navy); }
-button.danger { background:#b42318; }
-button.success { background:#087a4b; }
-.actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
-.actions button { flex:1; }
+.btn:hover { filter:brightness(.94); }
+.btn:disabled { opacity:.55; cursor:not-allowed; }
+.btn-dark { background:var(--navy); }
+.btn-gold { background:var(--gold); color:var(--navy); }
+.btn-danger { background:var(--red); }
+.btn-small { padding:8px 12px; font-size:12px; }
+.full { width:100%; }
 .notice {
-  margin-top:18px;
-  background:#eef5ff;
-  border-left:4px solid var(--blue);
-  padding:13px;
-  border-radius:5px;
-  color:#344c69;
-  font-size:13px;
-}
-.message {
-  margin-top:13px;
-  font-size:14px;
-  font-weight:700;
-  white-space:pre-wrap;
-}
-.message.error { color:var(--red); }
-.message.good { color:var(--green); }
-.hidden { display:none !important; }
-.payment-box,.booking-card {
-  background:#f5f8fc;
-  border:1px solid var(--border);
-  border-radius:10px;
-  padding:17px;
-  margin-top:15px;
-}
-.payment-box p,.booking-card p {
-  margin:5px 0;
-  overflow-wrap:anywhere;
-}
-.status-pill {
-  display:inline-block;
-  border-radius:30px;
-  padding:4px 10px;
-  background:#eef5ff;
-  color:#174a8b;
-  font-size:12px;
-  font-weight:700;
-  margin:5px 5px 5px 0;
-}
-.admin-card { border-top:1px solid var(--border); padding-top:18px; margin-top:18px; }
-.site-footer {
-  background:var(--navy);
-  color:white;
-  padding:35px 6%;
-  text-align:center;
-}
-.site-footer p { color:#c6d7ed; font-size:14px; }
-.copyright { margin-top:16px; font-size:12px !important; }
-
-.fare-grid {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-  margin-top:14px;
-}
-.fare-item {
-  background:white;
-  border:1px solid var(--border);
-  border-radius:9px;
   padding:14px;
-}
-.fare-item strong {
-  display:block;
-  color:var(--navy);
-  font-size:13px;
-}
-.fare-item span {
-  display:block;
-  color:var(--blue);
-  font-size:19px;
-  font-weight:800;
-  margin-top:4px;
-}
-.estimate-total {
-  font-size:30px;
-  color:var(--blue);
-  font-weight:800;
-  margin-top:5px;
-}
-.receipt-preview {
-  display:block;
-  max-width:100%;
-  max-height:320px;
-  margin-top:12px;
-  border:1px solid var(--border);
-  border-radius:9px;
-  object-fit:contain;
-  background:white;
-}
-.receipt-help {
-  color:var(--muted);
-  font-size:12px;
-  margin-top:6px;
-}
-.receipt-modal {
-  position:fixed;
-  inset:0;
-  z-index:9999;
-  background:rgba(3,12,25,.88);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  padding:18px;
-}
-.receipt-modal-content {
-  background:white;
-  border-radius:12px;
-  padding:16px;
-  width:100%;
-  max-width:800px;
-  max-height:90vh;
-  overflow:auto;
-}
-.receipt-modal-content img {
-  display:block;
-  max-width:100%;
-  max-height:70vh;
-  margin:12px auto;
-  object-fit:contain;
-}
-.receipt-modal-header {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:12px;
-}
-.receipt-modal-header h3 { margin:0; }
-.receipt-modal-close { background:#e8eef7 !important; color:var(--navy) !important; }
-
-.conversation {
-  background:white;
-  border:1px solid var(--border);
   border-radius:10px;
-  padding:15px;
+  background:#eef5fb;
+  color:#234867;
+  border:1px solid #d6e6f4;
+  margin:15px 0;
+  font-size:14px;
+}
+.notice.warning {
+  background:#fff8e9;
+  color:#77551a;
+  border-color:#f1dfb7;
+}
+.notice.success {
+  background:#eaf8f0;
+  color:#17623c;
+  border-color:#c7ead5;
+}
+.notice.error {
+  background:#fff0f0;
+  color:#922e35;
+  border-color:#f1cdcf;
+}
+.hidden { display:none !important; }
+.status {
+  display:inline-block;
+  padding:5px 10px;
+  border-radius:20px;
+  background:#edf1f5;
+  color:#405268;
+  font-size:12px;
+  font-weight:700;
+}
+.booking-result {
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:18px;
+  margin-top:18px;
+  background:#fff;
+}
+.booking-result h3 { margin-top:0; color:var(--navy); }
+.actions {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
   margin-top:15px;
 }
-.conversation-heading {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  flex-wrap:wrap;
-  gap:8px;
-  margin-bottom:12px;
-}
-.conversation-heading h3 { margin:0; }
-.chat-thread {
-  display:flex;
-  flex-direction:column;
-  gap:12px;
-  max-height:380px;
-  overflow-y:auto;
-  padding:12px;
-  background:#f5f8fc;
-  border-radius:9px;
-  border:1px solid var(--border);
-}
-.chat-message {
-  max-width:88%;
-  padding:11px 13px;
-  border-radius:12px;
-  overflow-wrap:anywhere;
-}
-.chat-message.customer {
-  align-self:flex-end;
-  background:#e2efff;
-  border:1px solid #c8defb;
-}
-.chat-message.admin {
-  align-self:flex-start;
-  background:#e7f5ed;
-  border:1px solid #c8e7d5;
-}
-.chat-sender {
-  display:block;
-  font-size:11px;
-  font-weight:800;
-  color:var(--navy);
-  margin-bottom:4px;
-}
-.chat-text { white-space:pre-wrap; font-size:14px; }
-.chat-meta {
-  display:block;
-  color:var(--muted);
-  font-size:10px;
-  margin-top:6px;
-}
-.chat-empty {
-  color:var(--muted);
-  font-size:13px;
+hr { border:0; border-top:1px solid var(--border); margin:22px 0; }
+footer {
+  background:var(--navy);
+  color:#dbe4ef;
   text-align:center;
-  padding:18px 8px;
+  padding:30px 6%;
+  font-size:13px;
 }
-.chat-form { margin-top:13px; }
-.chat-form textarea { min-height:90px; resize:vertical; }
-.chat-form button { margin-top:9px; width:100%; }
-.chat-limit { color:var(--muted); font-size:11px; margin-top:5px; }
-.admin-conversation {
-  margin-top:18px;
-  border-top:1px solid var(--border);
-  padding-top:15px;
+footer a { color:var(--gold); }
+.admin-only { display:none; }
+#adminPanel { display:none; }
+.message {
+  padding:12px;
+  border-radius:10px;
+  background:#f0f4f8;
+  margin:8px 0;
+  font-size:14px;
 }
-.admin-conversation .chat-thread { max-height:300px; }
-.admin-conversation .chat-form button { width:auto; }
-
+.message.admin { background:#eaf3fb; }
+.message small { display:block; color:var(--muted); margin-top:5px; }
 @media(max-width:650px) {
-  .grid { grid-template-columns:1fr; }
-  .fare-grid { grid-template-columns:1fr; }
-  .panel { padding:19px; }
-  .hero { padding-top:45px; }
-  header { align-items:flex-start; flex-direction:column; }
-  .chat-message { max-width:96%; }
+  header { padding:16px 5%; }
+  nav { gap:12px; }
+  .hero { padding:48px 5%; }
+  .container { width:92%; margin:22px auto; }
+  .card { padding:18px; }
+  .grid { grid-template-columns:1fr; gap:0; }
 }
 </style>
 </head>
 
 <body>
 <header>
-  <div class="brand">SKYNEXA AIR</div>
-  <span>FLIGHT BOOKING & TRAVEL ASSISTANCE</span>
+  <div class="brand">SKYNEXA <span>AIR</span></div>
+  <nav>
+    <a href="#booking">Book a Flight</a>
+    <a href="#lookup">Manage Booking</a>
+    <a href="#contact">Contact</a>
+  </nav>
 </header>
 
 <section class="hero">
-  <div class="hero-content">
-    <h1>Your journey begins with a simple request.</h1>
-    <p>Share your travel plans with SkyNexa Air. Our team will review your itinerary, confirm available options and provide booking and payment instructions.</p>
+  <div class="hero-inner">
+    <div class="eyebrow">Your journey, thoughtfully arranged</div>
+    <h1>Discover a smoother way to plan your next flight.</h1>
+    <p>
+      Send us your travel details. Our team will check availability with
+      flight suppliers, confirm your fare, and provide a secure online
+      payment option.
+    </p>
+    <a href="#booking"><button class="btn btn-gold">Request a Booking</button></a>
   </div>
 </section>
 
-<main>
+<main class="container">
 
-<section class="panel">
-  <h2>Request a flight booking</h2>
-  <p class="intro">Enter your travel details and contact information. Our team will review your request and confirm the available fare.</p>
+<section class="card" id="booking">
+  <h2>Request a Flight Booking</h2>
+  <p class="section-intro">
+    Submit your itinerary. Your booking and final fare will be reviewed
+    before payment is requested.
+  </p>
 
-  <div class="payment-box">
-    <h3>Our cabin prices</h3>
-    <p class="intro">Advertised prices per passenger, for all destinations.</p>
-
-    <div class="fare-grid">
-      <div class="fare-item">
-        <strong>Economy</strong>
-        <span>$2,640.76</span>
-      </div>
-      <div class="fare-item">
-        <strong>Premium Economy</strong>
-        <span>$2,970.00</span>
-      </div>
-      <div class="fare-item">
-        <strong>Business</strong>
-        <span>$3,430.80</span>
-      </div>
-      <div class="fare-item">
-        <strong>First Class</strong>
-        <span>$4,360.00</span>
-      </div>
-    </div>
-
-    <p class="receipt-help">These are SkyNexa Air's advertised prices, not live supplier quotes. Availability and final booking details must be verified before payment.</p>
-  </div>
-
-  <div class="payment-box">
-    <h3>Your estimated booking total</h3>
-    <p>Selected cabin: <strong id="estimateCabin">Economy</strong></p>
-    <p>Price per passenger: <strong id="pricePerPassenger">$2,640.76 USD</strong></p>
-    <p>Number of passengers: <strong id="pricePassengerCount">1</strong></p>
-    <div class="estimate-total" id="estimatedTotal">$2,640.76 USD</div>
-    <p class="receipt-help">This estimate updates automatically when you change your cabin class or passenger count.</p>
+  <div class="notice warning">
+    <strong>Important:</strong> Submitting this form does not purchase a
+    ticket or guarantee a seat. Availability and the final fare must first
+    be confirmed by our booking team.
   </div>
 
   <form id="bookingForm">
     <div class="grid">
-      <div>
-        <label for="origin">Origin airport code</label>
-        <input id="origin" maxlength="3" placeholder="e.g. IAH" required>
+      <div class="field">
+        <label for="origin">Departure city or airport</label>
+        <input id="origin" name="origin" required placeholder="e.g. Lagos (LOS)">
       </div>
-      <div>
-        <label for="destination">Destination airport code</label>
-        <input id="destination" maxlength="3" placeholder="e.g. TLV" required>
+      <div class="field">
+        <label for="destination">Destination city or airport</label>
+        <input id="destination" name="destination" required placeholder="e.g. London (LHR)">
       </div>
-      <div>
-        <label for="originCity">Origin city (optional)</label>
-        <input id="originCity" maxlength="100" placeholder="e.g. Houston">
-      </div>
-      <div>
-        <label for="destinationCity">Destination city (optional)</label>
-        <input id="destinationCity" maxlength="100" placeholder="e.g. Tel Aviv">
-      </div>
-      <div>
+      <div class="field">
         <label for="departureDate">Departure date</label>
-        <input id="departureDate" type="date" required>
+        <input id="departureDate" name="departureDate" type="date" required>
       </div>
-      <div>
+      <div class="field">
         <label for="returnDate">Return date (optional)</label>
-        <input id="returnDate" type="date">
+        <input id="returnDate" name="returnDate" type="date">
       </div>
-      <div>
+      <div class="field">
+        <label for="tripType">Trip type</label>
+        <select id="tripType" name="tripType" required>
+          <option value="one-way">One way</option>
+          <option value="round-trip">Round trip</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cabin">Preferred cabin</label>
+        <select id="cabin" name="cabin" required>
+          <option value="economy">Economy</option>
+          <option value="premium_economy">Premium Economy</option>
+          <option value="business">Business Class</option>
+          <option value="first_class">First Class</option>
+        </select>
+      </div>
+      <div class="field">
         <label for="passengers">Number of passengers</label>
-        <select id="passengers" required>
-          <option value="1">1 passenger</option>
-          <option value="2">2 passengers</option>
-          <option value="3">3 passengers</option>
-          <option value="4">4 passengers</option>
-          <option value="5">5 passengers</option>
-          <option value="6">6 passengers</option>
-          <option value="7">7 passengers</option>
-          <option value="8">8 passengers</option>
-          <option value="9">9 passengers</option>
-        </select>
+        <input id="passengers" name="passengers" type="number" min="1" max="9" value="1" required>
       </div>
-      <div>
-        <label for="cabin">Cabin class</label>
-        <select id="cabin" required>
-          <option value="economy">Economy — $2,640.76</option>
-          <option value="premium_economy">Premium Economy — $2,970.00</option>
-          <option value="business">Business — $3,430.80</option>
-          <option value="first_class">First Class — $4,360.00</option>
-        </select>
+      <div class="field">
+        <label for="contactName">Your full name</label>
+        <input id="contactName" name="contactName" required autocomplete="name">
       </div>
-      <div>
-        <label for="customerName">Passenger / contact full name</label>
-        <input id="customerName" maxlength="120" required>
-      </div>
-      <div>
+      <div class="field">
         <label for="email">Email address</label>
-        <input id="email" type="email" maxlength="180" required>
+        <input id="email" name="email" type="email" required autocomplete="email">
       </div>
-      <div>
-        <label for="phone">Phone number</label>
-        <input id="phone" type="tel" maxlength="50" required>
-      </div>
-      <div class="full">
-        <label for="passengerNames">Passenger names (optional)</label>
-        <textarea id="passengerNames" rows="3" placeholder="Enter passenger names as they appear on their travel documents. Separate names with commas."></textarea>
-      </div>
-      <div class="full">
-        <label for="notes">Additional travel information (optional)</label>
-        <textarea id="notes" rows="3" maxlength="1500" placeholder="Special requests or other information about your journey"></textarea>
-      </div>
-      <div class="full">
-        <button type="submit" id="bookingButton">Submit Booking Request</button>
+      <div class="field">
+        <label for="phone">Phone / WhatsApp number</label>
+        <input id="phone" name="phone" type="tel" required autocomplete="tel">
       </div>
     </div>
+
+    <div class="field">
+      <label for="passengerNames">Passenger names (as shown on passports)</label>
+      <textarea id="passengerNames" name="passengerNames" required placeholder="Enter each passenger's full name"></textarea>
+    </div>
+
+    <div class="field">
+      <label for="notes">Additional requests (optional)</label>
+      <textarea id="notes" name="notes" placeholder="Preferred airline, baggage needs, or other travel details"></textarea>
+    </div>
+
+    <button class="btn btn-dark full" id="submitBooking" type="submit">
+      Submit Booking Request
+    </button>
+    <div id="bookingMessage" aria-live="polite"></div>
   </form>
-
-  <div id="bookingMessage" class="message" role="status"></div>
-
-  <div class="notice">
-    Submitting a request does not confirm a flight or issue a ticket. Advertised prices are estimates and must be checked against supplier availability and final booking costs before payment. Do not make a transfer until SkyNexa Air has sent payment instructions for your booking.
-  </div>
 </section>
 
-<section class="panel" id="customerPaymentSection">
-  <h2>Booking and payment status</h2>
-  <p class="intro">Use your booking reference and email address to check your request, receive payment instructions, submit a transfer reference or message our team.</p>
+<section class="card" id="lookup">
+  <h2>Manage Your Booking</h2>
+  <p class="section-intro">
+    Enter your booking reference and the email address used when submitting
+    the request.
+  </p>
 
   <form id="lookupForm">
     <div class="grid">
-      <div>
+      <div class="field">
         <label for="lookupReference">Booking reference</label>
-        <input id="lookupReference" placeholder="e.g. SNX-1234ABCD" required>
+        <input id="lookupReference" required placeholder="Enter booking reference">
       </div>
-      <div>
-        <label for="lookupEmail">Booking email address</label>
-        <input id="lookupEmail" type="email" required>
-      </div>
-      <div class="full">
-        <button type="submit" id="lookupButton">Check Booking</button>
+      <div class="field">
+        <label for="lookupEmail">Email address</label>
+        <input id="lookupEmail" type="email" required placeholder="Your booking email">
       </div>
     </div>
+    <button class="btn" type="submit" id="lookupButton">Find Booking</button>
   </form>
-
-  <div id="customerPaymentMessage" class="message" role="status"></div>
-  <div id="customerPaymentDetails"></div>
+  <div id="lookupMessage" aria-live="polite"></div>
+  <div id="bookingDetails"></div>
 </section>
 
-<!-- ADMIN SECTION: HIDDEN ON THE PUBLIC HOMEPAGE -->
-<section class="panel hidden" id="adminSection">
-  <h2>SkyNexa administration</h2>
-  <p class="intro">Private access for authorized administrators.</p>
+<section class="card" id="contact">
+  <h2>Contact SkyNexa Air</h2>
+  <p>
+    Need assistance with your travel request? Contact our team using the
+    contact details provided to you by SkyNexa Air.
+  </p>
+  <p class="section-intro">
+    Please keep your booking reference available when asking about an
+    existing request.
+  </p>
+</section>
 
-  <form id="adminLoginForm">
-    <div class="grid">
-      <div class="full">
-        <label for="adminKey">Administrator security key</label>
-        <input id="adminKey" type="password" autocomplete="current-password" required>
-      </div>
-      <div class="full actions">
-        <button type="submit">Connect Admin Dashboard</button>
-        <button type="button" class="secondary" id="adminLogoutButton">Log out</button>
-      </div>
+<section class="card" id="adminPanel">
+  <h2>SkyNexa Air — Administration</h2>
+  <div id="adminLogin">
+    <p class="section-intro">Enter your administrator API key to continue.</p>
+    <div class="field">
+      <label for="adminKey">Administrator API key</label>
+      <input id="adminKey" type="password" autocomplete="current-password">
     </div>
-  </form>
-
-  <div id="adminMessage" class="message" role="status"></div>
-
+    <button class="btn btn-dark" id="adminLoginButton" type="button">Access Dashboard</button>
+    <div id="adminLoginMessage" aria-live="polite"></div>
+  </div>
   <div id="adminDashboard" class="hidden">
     <div class="actions">
-      <button type="button" id="refreshBookingsButton">Refresh Booking Requests</button>
+      <button class="btn" id="refreshAdmin" type="button">Refresh Bookings</button>
+      <button class="btn btn-danger" id="adminLogout" type="button">Log Out</button>
     </div>
+    <div id="adminMessage" aria-live="polite"></div>
     <div id="adminBookings"></div>
   </div>
 </section>
 
 </main>
 
-<footer class="site-footer">
-  <h3 style="color:white;">SKYNEXA AIR</h3>
-  <p>Professional flight booking assistance and travel coordination.</p>
-  <p class="copyright">© 2026 SkyNexa Air. All rights reserved.</p>
+<footer>
+  <div><strong>SKYNEXA AIR</strong></div>
+  <div>Flight booking assistance and travel support.</div>
+  <div>All fares are subject to supplier availability and confirmation.</div>
+  <div>© <span id="year"></span> SkyNexa Air. All rights reserved.</div>
 </footer>
-
-<div id="receiptModal" class="receipt-modal hidden" role="dialog" aria-modal="true" aria-label="Payment receipt">
-  <div class="receipt-modal-content">
-    <div class="receipt-modal-header">
-      <h3>Customer Payment Receipt</h3>
-      <button type="button" class="receipt-modal-close" id="closeReceiptModal">Close</button>
-    </div>
-    <p id="receiptModalMessage" class="message"></p>
-    <img id="receiptModalImage" class="hidden" alt="Uploaded payment receipt">
-  </div>
-</div>
-
-<script>
-const $ = id => document.getElementById(id);
-
-let currentAdminKey = sessionStorage.getItem("skynexaAdminKey") || "";
-let currentReceiptObjectUrl = null;
-
-const CABIN_FARES_USD = {
-  economy:2640.76,
-  premium_economy:2970.00,
-  business:3430.80,
-  first_class:4360.00
-};
-
-function cabinName(value) {
-  const names = {
-    economy:"Economy",
-    premium_economy:"Premium Economy",
-    business:"Business",
-    first_class:"First Class"
-  };
-  return names[value] || "Economy";
-}
-
-function updateFareEstimate() {
-  const cabin = $("cabin").value;
-  const passengers = Number($("passengers").value) || 1;
-  const price = CABIN_FARES_USD[cabin] || CABIN_FARES_USD.economy;
-  const total = price * passengers;
-
-  $("estimateCabin").textContent = cabinName(cabin);
-  $("pricePerPassenger").textContent = money(price,"USD");
-  $("pricePassengerCount").textContent = passengers;
-  $("estimatedTotal").textContent = money(total,"USD");
-}
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g,char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#039;"
-  })[char]);
-}
-
-function money(amount,currency) {
-  const value = Number(amount);
-  if (!Number.isFinite(value)) return "Awaiting fare confirmation";
-
-  try {
-    return new Intl.NumberFormat(undefined,{
-      style:"currency",
-      currency:currency || "USD",
-      maximumFractionDigits:2
-    }).format(value);
-  } catch {
-    return `${currency || "USD"} ${value.toFixed(2)}`;
-  }
-}
-
-function displayDate(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString();
-}
-
-function showMessage(id,message,type="") {
-  const element = $(id);
-  element.textContent = message || "";
-  element.className = "message" + (type ? " " + type : "");
-}
-
-async function api(url,options={},admin=false) {
-  const headers = { ...(options.headers || {}) };
-  if (options.body) headers["Content-Type"] = "application/json";
-  if (admin) headers["x-admin-key"] = currentAdminKey;
-
-  const response = await fetch(url,{ ...options,headers });
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(data.error || data.message || "Request failed.");
-  }
-  return data;
-}
-
-function fileToDataURL(file) {
-  return new Promise((resolve,reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Could not read the selected image."));
-    reader.readAsDataURL(file);
-  });
-}
-
-function closeReceiptModal() {
-  $("receiptModal").classList.add("hidden");
-  $("receiptModalImage").classList.add("hidden");
-  $("receiptModalImage").removeAttribute("src");
-
-  if (currentReceiptObjectUrl) {
-    URL.revokeObjectURL(currentReceiptObjectUrl);
-    currentReceiptObjectUrl = null;
-  }
-}
-
-$("closeReceiptModal").addEventListener("click",closeReceiptModal);
-
-$("receiptModal").addEventListener("click",event => {
-  if (event.target === $("receiptModal")) closeReceiptModal();
-});
-
-$("cabin").addEventListener("change",updateFareEstimate);
-$("passengers").addEventListener("change",updateFareEstimate);
-
-// CUSTOMER BOOKING REQUEST
-$("bookingForm").addEventListener("submit",async event => {
-  event.preventDefault();
-
-  const button = $("bookingButton");
-  button.disabled = true;
-  showMessage("bookingMessage","Submitting your travel request...");
-
-  const origin = $("origin").value.trim().toUpperCase();
-  const destination = $("destination").value.trim().toUpperCase();
-  const departureDate = $("departureDate").value;
-  const returnDate = $("returnDate").value;
-
-  if (returnDate && returnDate < departureDate) {
-    showMessage("bookingMessage","Return date cannot be earlier than departure date.","error");
-    button.disabled = false;
-    return;
-  }
-
-  const passengerNames = $("passengerNames").value
-    .split(",")
-    .map(name => name.trim())
-    .filter(Boolean);
-
-  const payload = {
-    origin,
-    destination,
-    originCity:$("originCity").value.trim(),
-    destinationCity:$("destinationCity").value.trim(),
-    departureDate,
-    returnDate,
-    passengers:Number($("passengers").value),
-    cabin:$("cabin").value,
-    name:$("customerName").value.trim(),
-    email:$("email").value.trim(),
-    phone:$("phone").value.trim(),
-    passengerDetails:passengerNames.map(name => ({ name })),
-    notes:$("notes").value.trim()
-  };
-
-  try {
-    const data = await api("/api/bookings",{
-      method:"POST",
-      body:JSON.stringify(payload)
-    });
-
-    const booking = data.booking;
-
-    $("lookupReference").value = booking.reference;
-    $("lookupEmail").value = payload.email;
-
-    const amountText = money(booking.totalAmount,booking.currency || "USD");
-    const selectedCabin = cabinName(payload.cabin);
-
-    showMessage(
-      "bookingMessage",
-      `${data.message}\n\nBooking reference: ${booking.reference}\nRoute: ${origin} → ${destination}\nCabin: ${selectedCabin}\nPassengers: ${payload.passengers}\nEstimated amount: ${amountText}\n\nSave your booking reference. Use the booking status section below to request payment instructions.`,
-      "good"
-    );
-
-    $("bookingForm").reset();
-    updateFareEstimate();
-    $("customerPaymentSection").scrollIntoView({ behavior:"smooth" });
-    await lookupBooking(booking.reference,payload.email);
-
-  } catch (error) {
-    showMessage("bookingMessage",error.message,"error");
-  } finally {
-    button.disabled = false;
-  }
-});
-
-// CUSTOMER BOOKING LOOKUP
-async function lookupBooking(reference,email) {
-  showMessage("customerPaymentMessage","Checking your booking...");
-  $("customerPaymentDetails").innerHTML = "";
-
-  try {
-    const data = await api(
-      `/api/bookings/${encodeURIComponent(reference)}?email=${encodeURIComponent(email)}`
-    );
-
-    renderCustomerBooking(data.booking,reference,email);
-    showMessage("customerPaymentMessage","Booking record found.","good");
-    await loadCustomerMessages(reference,email);
-
-  } catch (error) {
-    showMessage("customerPaymentMessage",error.message,"error");
-  }
-}
-
-$("lookupForm").addEventListener("submit",async event => {
-  event.preventDefault();
-  await lookupBooking(
-    $("lookupReference").value.trim().toUpperCase(),
-    $("lookupEmail").value.trim()
-  );
-});
-
-// CUSTOMER MESSAGES
-function renderConversation(messages,containerId) {
-  const container = $(containerId);
-  if (!container) return;
-
-  if (!Array.isArray(messages) || messages.length === 0) {
-    container.innerHTML = `<div class="chat-empty">No messages yet. You can send a message below.</div>`;
-    return;
-  }
-
-  container.innerHTML = messages.map(item => {
-    const sender = String(item.sender || item.from || "").toLowerCase();
-    const isAdmin = sender === "admin" || sender === "staff";
-    const messageClass = isAdmin ? "admin" : "customer";
-    const senderLabel = isAdmin ? "SkyNexa Air" : "Customer";
-    const content = item.message || item.text || "";
-    const date = item.createdAt || item.timestamp || item.date || "";
-
-    return `
-      <div class="chat-message ${messageClass}">
-        <span class="chat-sender">${senderLabel}</span>
-        <div class="chat-text">${escapeHTML(content)}</div>
-        <span class="chat-meta">${escapeHTML(displayDate(date))}</span>
-      </div>
-    `;
-  }).join("");
-
-  container.scrollTop = container.scrollHeight;
-}
-
-async function loadCustomerMessages(reference,email) {
-  const thread = $("customerChatThread");
-  if (!thread) return;
-
-  thread.innerHTML = `<div class="chat-empty">Loading conversation...</div>`;
-
-  try {
-    const data = await api(
-      `/api/bookings/${encodeURIComponent(reference)}/messages?email=${encodeURIComponent(email)}`
-    );
-    const messages = data.messages || data.booking?.messages || [];
-    renderConversation(messages,"customerChatThread");
-  } catch (error) {
-    thread.innerHTML = `<div class="chat-empty">Could not load messages: ${escapeHTML(error.message)}</div>`;
-  }
-}
-
-async function sendCustomerMessage(reference,email,message,button,statusElement) {
-  const cleanMessage = String(message || "").trim();
-
-  if (!cleanMessage) {
-    statusElement.textContent = "Please enter a message.";
-    statusElement.className = "message error";
-    return;
-  }
-
-  if (cleanMessage.length > 2000) {
-    statusElement.textContent = "Your message cannot exceed 2,000 characters.";
-    statusElement.className = "message error";
-    return;
-  }
-
-  button.disabled = true;
-  statusElement.textContent = "Sending your message...";
-  statusElement.className = "message";
-
-  try {
-    const result = await api(
-      `/api/bookings/${encodeURIComponent(reference)}/messages`,
-      {
-        method:"POST",
-        body:JSON.stringify({ email,message:cleanMessage })
-      }
-    );
-
-    statusElement.textContent = result.message || "Your message has been sent.";
-    statusElement.className = "message good";
-    $("customerChatInput").value = "";
-    await loadCustomerMessages(reference,email);
-
-  } catch (error) {
-    statusElement.textContent = error.message;
-    statusElement.className = "message error";
-  } finally {
-    button.disabled = false;
-  }
-}
-
-// CUSTOMER BOOKING DETAILS AND PAYMENT
-function renderCustomerBooking(booking,reference,email) {
-  const details = booking.paymentDetails;
-  const itinerary = booking.itinerary || booking.flight || {};
-
-  let html = `
-    <div class="payment-box">
-      <h3>Booking ${escapeHTML(booking.reference)}</h3>
-      <p><strong>Route:</strong> ${escapeHTML(itinerary.origin || "—")} → ${escapeHTML(itinerary.destination || "—")}</p>
-      <p><strong>Departure:</strong> ${escapeHTML(itinerary.departureDate || "To be confirmed")}</p>
-      <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
-      <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
-      <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
-      <p><strong>Amount:</strong> ${money(booking.totalAmount,booking.currency)}</p>
-      <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
-      <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
-  `;
-
-  if (details) {
-    html += `
-      <div class="payment-box">
-        <h3>Payment instructions</h3>
-        <p><strong>Bank:</strong> ${escapeHTML(details.bankName)}</p>
-        <p><strong>Account name:</strong> ${escapeHTML(details.accountName)}</p>
-        <p><strong>Account number:</strong> ${escapeHTML(details.accountNumber)}</p>
-        <p><strong>Amount to transfer:</strong> ${money(details.amount,details.currency)}</p>
-        <p><strong>Instructions:</strong> ${escapeHTML(details.instructions || "Use your booking reference as the transfer narration where possible.")}</p>
-      </div>
-    `;
-
-    if (booking.paymentStatus !== "paid") {
-      html += `
-        <form id="proofForm" class="payment-box">
-          <h3>Submit payment evidence</h3>
-          <p class="intro">After making your transfer, enter the transfer details and upload a clear photo of your payment receipt.</p>
-          <label for="payerName">Name on sending account</label>
-          <input id="payerName" required maxlength="120">
-          <label for="transferReference">Bank transfer reference / transaction ID</label>
-          <input id="transferReference" required maxlength="150">
-          <label for="receiptFile">Upload payment receipt photo</label>
-          <input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp" required>
-          <p class="receipt-help">Accepted formats: JPG, PNG or WEBP. Maximum image size: 5 MB.</p>
-          <img id="receiptPreview" class="receipt-preview hidden" alt="Payment receipt preview">
-          <button type="submit" id="proofSubmitButton">Submit Payment Evidence</button>
-          <p id="proofMessage" class="message" role="status"></p>
-        </form>
-      `;
-    }
-  } else {
-    html += `
-      <div class="payment-box">
-        <h3>Request payment instructions</h3>
-        <p>Our team will review your booking and send the confirmed amount and payment account details here.</p>
-        <button type="button" id="requestPaymentButton">Request Payment Details</button>
-      </div>
-    `;
-  }
-
-  if (booking.paymentProof) {
-    html += `
-      <div class="payment-box">
-        <h3>Payment evidence received</h3>
-        <p><strong>Payer:</strong> ${escapeHTML(booking.paymentProof.payerName)}</p>
-        <p><strong>Transfer reference:</strong> ${escapeHTML(booking.paymentProof.transferReference)}</p>
-        <p><strong>Submitted:</strong> ${escapeHTML(booking.paymentProof.submittedAt)}</p>
-        <p><strong>Receipt:</strong> Uploaded — awaiting manual verification.</p>
-      </div>
-    `;
-  }
-
-  html += `
-      <div class="conversation">
-        <div class="conversation-heading">
-          <h3>Messages with SkyNexa Air</h3>
-          <span class="status-pill">Private conversation</span>
-        </div>
-        <p class="receipt-help">Send a question or follow-up about this booking. Our team can reply here.</p>
-        <div id="customerChatThread" class="chat-thread">
-          <div class="chat-empty">Loading conversation...</div>
-        </div>
-        <form id="customerChatForm" class="chat-form">
-          <label for="customerChatInput">Your message</label>
-          <textarea id="customerChatInput" maxlength="2000" required placeholder="Type your message to SkyNexa Air..."></textarea>
-          <p class="chat-limit">Maximum 2,000 characters.</p>
-          <button type="submit" id="customerChatButton">Send Message</button>
-          <p id="customerChatStatus" class="message" role="status"></p>
-        </form>
-      </div>
-      <p class="notice">A submitted transfer reference or receipt is not payment confirmation. SkyNexa Air must verify that funds have actually arrived before marking payment as paid. Payment does not itself issue an airline ticket. Your ticket is only confirmed after the supplier booking succeeds and the ticket is issued.</p>
-    </div>
-  `;
-
-  $("customerPaymentDetails").innerHTML = html;
-
-  const requestButton = $("requestPaymentButton");
-
-  if (requestButton) {
-    requestButton.addEventListener("click",async () => {
-      requestButton.disabled = true;
-      try {
-        const result = await api(
-          `/api/bookings/${encodeURIComponent(reference)}/payment-request`,
-          {
-            method:"POST",
-            body:JSON.stringify({ email })
-          }
-        );
-
-        showMessage("customerPaymentMessage",result.message,"good");
-        if (result.paymentDetails) await lookupBooking(reference,email);
-      } catch (error) {
-        showMessage("customerPaymentMessage",error.message,"error");
-        requestButton.disabled = false;
-      }
-    });
-  }
-
-  $("customerChatForm").addEventListener("submit",async event => {
-    event.preventDefault();
-    await sendCustomerMessage(
-      reference,
-      email,
-      $("customerChatInput").value,
-      $("customerChatButton"),
-      $("customerChatStatus")
-    );
-  });
-
-  const receiptFile = $("receiptFile");
-
-  if (receiptFile) {
-    receiptFile.addEventListener("change",async () => {
-      const file = receiptFile.files[0];
-      const preview = $("receiptPreview");
-
-      preview.classList.add("hidden");
-      preview.removeAttribute("src");
-      if (!file) return;
-
-      const allowedTypes = ["image/jpeg","image/png","image/webp"];
-
-      if (!allowedTypes.includes(file.type)) {
-        receiptFile.value = "";
-        showMessage("proofMessage","Please select a JPG, PNG or WEBP image.","error");
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        receiptFile.value = "";
-        showMessage("proofMessage","Your receipt image is larger than 5 MB. Please choose a smaller image.","error");
-        return;
-      }
-
-      try {
-        const dataUrl = await fileToDataURL(file);
-        preview.src = dataUrl;
-        preview.classList.remove("hidden");
-        showMessage("proofMessage","Receipt image selected. Check the preview before submitting.","good");
-      } catch (error) {
-        showMessage("proofMessage",error.message,"error");
-      }
-    });
-  }
-
-  const proofForm = $("proofForm");
-
-  if (proofForm) {
-    proofForm.addEventListener("submit",async event => {
-      event.preventDefault();
-
-      const submit = $("proofSubmitButton");
-      const file = $("receiptFile").files[0];
-
-      if (!file) {
-        showMessage("proofMessage","Please select your payment receipt photo.","error");
-        return;
-      }
-
-      const allowedTypes = ["image/jpeg","image/png","image/webp"];
-
-      if (!allowedTypes.includes(file.type)) {
-        showMessage("proofMessage","Only JPG, PNG or WEBP receipt images are accepted.","error");
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        showMessage("proofMessage","Your receipt image exceeds the 5 MB limit.","error");
-        return;
-      }
-
-      submit.disabled = true;
-      showMessage("proofMessage","Uploading your receipt and submitting payment evidence...");
-
-      try {
-        const receiptDataUrl = await fileToDataURL(file);
-
-        const result = await api(
-          `/api/bookings/${encodeURIComponent(reference)}/payment-proof`,
-          {
-            method:"POST",
-            body:JSON.stringify({
-              email,
-              payerName:$("payerName").value.trim(),
-              transferReference:$("transferReference").value.trim(),
-              receiptDataUrl
-            })
-          }
-        );
-
-        showMessage("customerPaymentMessage",result.message,"good");
-        await lookupBooking(reference,email);
-
-      } catch (error) {
-        showMessage("proofMessage",error.message,"error");
-        submit.disabled = false;
-      }
-    });
-  }
-}
-
-// ADMIN LOGIN
-$("adminLoginForm").addEventListener("submit",async event => {
-  event.preventDefault();
-  currentAdminKey = $("adminKey").value.trim();
-
-  try {
-    await loadAdminBookings();
-    sessionStorage.setItem("skynexaAdminKey",currentAdminKey);
-    $("adminDashboard").classList.remove("hidden");
-    showMessage("adminMessage","Admin dashboard connected.","good");
-  } catch (error) {
-    currentAdminKey = "";
-    sessionStorage.removeItem("skynexaAdminKey");
-    $("adminDashboard").classList.add("hidden");
-    showMessage("adminMessage",error.message,"error");
-  }
-});
-
-$("adminLogoutButton").addEventListener("click",() => {
-  currentAdminKey = "";
-  sessionStorage.removeItem("skynexaAdminKey");
-  $("adminKey").value = "";
-  $("adminDashboard").classList.add("hidden");
-  $("adminBookings").innerHTML = "";
-  closeReceiptModal();
-  showMessage("adminMessage","You have logged out.");
-});
-
-$("refreshBookingsButton").addEventListener("click",loadAdminBookings);
-
-// ADMIN SECURE RECEIPT VIEWER
-async function viewPaymentReceipt(bookingId) {
-  closeReceiptModal();
-  $("receiptModal").classList.remove("hidden");
-  showMessage("receiptModalMessage","Loading customer receipt...");
-  $("receiptModalImage").classList.add("hidden");
-
-  try {
-    const response = await fetch(
-      `/api/admin/bookings/${encodeURIComponent(bookingId)}/payment-receipt`,
-      {
-        method:"GET",
-        headers:{ "x-admin-key":currentAdminKey },
-        cache:"no-store"
-      }
-    );
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || data.message || "Could not load the receipt.");
-    }
-
-    const blob = await response.blob();
-
-    if (!["image/jpeg","image/png","image/webp"].includes(blob.type)) {
-      throw new Error("The server returned an unsupported receipt image.");
-    }
-
-    currentReceiptObjectUrl = URL.createObjectURL(blob);
-    $("receiptModalImage").src = currentReceiptObjectUrl;
-    $("receiptModalImage").classList.remove("hidden");
-    showMessage("receiptModalMessage","Receipt loaded successfully.","good");
-
-  } catch (error) {
-    showMessage("receiptModalMessage",error.message,"error");
-  }
-}
-
-// ADMIN VIEW AND MANAGE BOOKINGS
-async function loadAdminBookings() {
-  const data = await api("/api/admin/bookings",{},true);
-  const container = $("adminBookings");
-  container.innerHTML = "";
-
-  if (!data.bookings || !data.bookings.length) {
-    container.textContent = "No booking requests have been received yet.";
-    return;
-  }
-
-  data.bookings.forEach(booking => {
-    const card = document.createElement("article");
-    card.className = "booking-card";
-
-    const proof = booking.paymentProof;
-    const itinerary = booking.itinerary || booking.flight || {};
-    const messages = Array.isArray(booking.messages) ? booking.messages : [];
-
-    card.innerHTML = `
-      <h3>${escapeHTML(booking.reference)}</h3>
-      <p><strong>Customer:</strong> ${escapeHTML(booking.customer?.name)}</p>
-      <p><strong>Email:</strong> ${escapeHTML(booking.customer?.email)}</p>
-      <p><strong>Phone:</strong> ${escapeHTML(booking.customer?.phone)}</p>
-      <p><strong>Route:</strong> ${escapeHTML(itinerary.origin || "—")} → ${escapeHTML(itinerary.destination || "—")}</p>
-      <p><strong>Departure:</strong> ${escapeHTML(itinerary.departureDate || "—")}</p>
-      <p><strong>Return:</strong> ${escapeHTML(itinerary.returnDate || "Not specified")}</p>
-      <p><strong>Cabin:</strong> ${escapeHTML(cabinName(itinerary.cabin || booking.cabin))}</p>
-      <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers)}</p>
-      <p><strong>Current amount:</strong> ${money(booking.totalAmount,booking.currency)}</p>
-      <p><strong>Booking status:</strong> <span class="status-pill">${escapeHTML(booking.status)}</span></p>
-      <p><strong>Payment status:</strong> <span class="status-pill">${escapeHTML(booking.paymentStatus)}</span></p>
-      <p><strong>Customer notes:</strong> ${escapeHTML(booking.notes || "None")}</p>
-
-      ${booking.passengerDetails?.length ? `
-        <p><strong>Passenger names:</strong> ${booking.passengerDetails.map(person => escapeHTML(person.name)).join(", ")}</p>
-      ` : ""}
-
-      ${proof ? `
-        <div class="payment-box">
-          <h3>Payment evidence submitted</h3>
-          <p><strong>Payer:</strong> ${escapeHTML(proof.payerName)}</p>
-          <p><strong>Transfer reference:</strong> ${escapeHTML(proof.transferReference)}</p>
-          <p><strong>Submitted:</strong> ${escapeHTML(proof.submittedAt)}</p>
-          <p><strong>Verification:</strong> Awaiting manual review</p>
-          ${proof.receipt ? `
-            <p><strong>Receipt image:</strong> Uploaded</p>
-            <button type="button" class="viewReceiptButton">View Payment Receipt</button>
-          ` : `<p>No receipt image is attached to this payment evidence.</p>`}
-        </div>
-      ` : ""}
-
-      <div class="admin-card">
-        <h3>Confirm fare and send payment details</h3>
-        <form class="sendDetailsForm">
-          <label>Confirmed amount</label>
-          <input name="amount" type="number" min="0.01" step="0.01" value="${booking.totalAmount ? escapeHTML(booking.totalAmount) : ""}" required>
-          <label>Currency</label>
-          <select name="currency" required>
-            ${["NGN","USD","GBP","EUR","CAD","AUD","ILS"].map(currency =>
-              `<option value="${currency}" ${booking.currency === currency ? "selected" : ""}>${currency}</option>`
-            ).join("")}
-          </select>
-          <label>Bank name</label>
-          <input name="bankName" required>
-          <label>Account name</label>
-          <input name="accountName" required>
-          <label>Account number</label>
-          <input name="accountNumber" required inputmode="numeric" maxlength="40">
-          <label>Payment instructions (optional)</label>
-          <textarea name="instructions" rows="2" placeholder="Include booking reference in transfer narration"></textarea>
-          <button type="submit">Send Payment Details to Customer</button>
-        </form>
-
-        <div class="actions">
-          <button type="button" class="success markPaidButton">Confirm Payment Received</button>
-          <button type="button" class="danger rejectPaymentButton">Reject Payment</button>
-        </div>
-
-        <div class="admin-card">
-          <h3>Update booking status</h3>
-          <select class="bookingStatusSelect">
-            ${["pending","under_review","approved","rejected","cancelled"].map(status =>
-              `<option value="${status}" ${booking.status === status ? "selected" : ""}>${status.replace("_"," ")}</option>`
-            ).join("")}
-          </select>
-          <button type="button" class="updateStatusButton">Update Booking Status</button>
-        </div>
-
-        <div class="admin-conversation">
-          <h3>Customer conversation</h3>
-          <p class="receipt-help">Read the customer's messages and reply directly from this dashboard.</p>
-          <div class="chat-thread adminChatThread">
-            ${
-              messages.length
-                ? messages.map(item => {
-                    const sender = String(item.sender || item.from || "").toLowerCase();
-                    const isAdmin = sender === "admin" || sender === "staff";
-                    const content = item.message || item.text || "";
-                    const date = item.createdAt || item.timestamp || item.date || "";
-
-                    return `
-                      <div class="chat-message ${isAdmin ? "admin" : "customer"}">
-                        <span class="chat-sender">${isAdmin ? "SkyNexa Air" : "Customer"}</span>
-                        <div class="chat-text">${escapeHTML(content)}</div>
-                        <span class="chat-meta">${escapeHTML(displayDate(date))}</span>
-                      </div>
-                    `;
-                  }).join("")
-                : `<div class="chat-empty">No messages from this customer yet.</div>`
-            }
-          </div>
-
-          <form class="adminReplyForm chat-form">
-            <label>Reply to customer</label>
-            <textarea name="message" maxlength="2000" required placeholder="Write your reply to this customer..."></textarea>
-            <p class="chat-limit">Maximum 2,000 characters.</p>
-            <button type="submit">Send Reply to Customer</button>
-          </form>
-        </div>
-        <p class="message adminCardMessage"></p>
-      </div>
-    `;
-
-    const message = card.querySelector(".adminCardMessage");
-    const viewReceiptButton = card.querySelector(".viewReceiptButton");
-
-    if (viewReceiptButton) {
-      viewReceiptButton.addEventListener("click",() => viewPaymentReceipt(booking.id));
-    }
-
-    card.querySelector(".sendDetailsForm").addEventListener("submit",async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const button = form.querySelector("button");
-      button.disabled = true;
-
-      const payload = Object.fromEntries(new FormData(form).entries());
-      payload.amount = Number(payload.amount);
-
-      try {
-        const result = await api(
-          `/api/admin/bookings/${encodeURIComponent(booking.id)}/payment-details`,
-          {
-            method:"POST",
-            body:JSON.stringify(payload)
-          },
-          true
-        );
-        message.textContent = result.message;
-        await loadAdminBookings();
-      } catch (error) {
-        message.textContent = error.message;
-        button.disabled = false;
-      }
-    });
-
-    card.querySelector(".adminReplyForm").addEventListener("submit",async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const button = form.querySelector("button");
-      const textarea = form.querySelector("textarea");
-      const reply = textarea.value.trim();
-
-      if (!reply) {
-        message.textContent = "Please enter a reply before sending.";
-        return;
-      }
-
-      button.disabled = true;
-      message.textContent = "Sending reply...";
-
-      try {
-        const result = await api(
-          `/api/admin/bookings/${encodeURIComponent(booking.id)}/messages`,
-          {
-            method:"POST",
-            body:JSON.stringify({ message:reply })
-          },
-          true
-        );
-        message.textContent = result.message || "Your reply has been saved.";
-        await loadAdminBookings();
-      } catch (error) {
-        message.textContent = error.message;
-        button.disabled = false;
-      }
-    });
-
-    card.querySelector(".markPaidButton").addEventListener("click",async () => {
-      if (!confirm("Only continue after checking that the money has actually arrived in your bank account. Mark this payment as paid?")) return;
-
-      try {
-        const result = await api(
-          `/api/admin/bookings/${encodeURIComponent(booking.id)}/payment-status`,
-          {
-            method:"PATCH",
-            body:JSON.stringify({ status:"paid" })
-          },
-          true
-        );
-        message.textContent = result.message;
-        await loadAdminBookings();
-      } catch (error) {
-        message.textContent = error.message;
-      }
-    });
-
-    card.querySelector(".rejectPaymentButton").addEventListener("click",async () => {
-      if (!confirm("Reject this payment evidence?")) return;
-
-      try {
-        const result = await api(
-          `/api/admin/bookings/${encodeURIComponent(booking.id)}/payment-status`,
-          {
-            method:"PATCH",
-            body:JSON.stringify({ status:"rejected" })
-          },
-          true
-        );
-        message.textContent = result.message;
-        await loadAdminBookings();
-      } catch (error) {
-        message.textContent = error.message;
-      }
-    });
-
-    card.querySelector(".updateStatusButton").addEventListener("click",async () => {
-      const status = card.querySelector(".bookingStatusSelect").value;
-
-      try {
-        const result = await api(
-          `/api/admin/bookings/${encodeURIComponent(booking.id)}/status`,
-          {
-            method:"PATCH",
-            body:JSON.stringify({ status })
-          },
-          true
-        );
-        message.textContent = result.message;
-        await loadAdminBookings();
-      } catch (error) {
-        message.textContent = error.message;
-      }
-    });
-
-    container.appendChild(card);
-  });
-}
-
-// RESTORE ADMIN SESSION FOR THIS TAB
-if (currentAdminKey) {
-  $("adminKey").value = currentAdminKey;
-
-  loadAdminBookings()
-    .then(() => {
-      $("adminDashboard").classList.remove("hidden");
-      showMessage("adminMessage","Admin dashboard connected.","good");
-    })
-    .catch(() => {
-      currentAdminKey = "";
-      sessionStorage.removeItem("skynexaAdminKey");
-    });
-}
-
-// SHOW ADMIN LOGIN ONLY ON THE PRIVATE /admin PAGE
-const currentPath = window.location.pathname.replace(/\/+$/,"");
-
-if (currentPath === "/admin") {
-  $("adminSection").classList.remove("hidden");
-}
-
-// INITIAL FARE ESTIMATE
-updateFareEstimate();
-
-// DATE RESTRICTIONS
-const today = new Date().toISOString().slice(0,10);
-$("departureDate").min = today;
-$("returnDate").min = today;
-
-$("departureDate").addEventListener("change",() => {
-  $("returnDate").min = $("departureDate").value || today;
-});
-</script>
-</body>
-</html>
