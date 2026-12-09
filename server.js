@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -374,29 +373,6 @@ async function sendEmail({ to, subject, html }) {
   return result;
 }
 
-app.post("/api/admin/test-email", requireAdmin, asyncRoute(async (req, res) => {
-  const to = clean(req.body.email || req.body.to, 180).toLowerCase();
-
-  if (!validEmail(to)) {
-    return res.status(400).json({
-      success: false,
-      error: "Enter a valid test email address."
-    });
-  }
-
-  const result = await sendEmail({
-    to,
-    subject: "SkyNexa Air — Email Test",
-    html: "<h1>SkyNexa Air</h1><p>Your email connection is working.</p>"
-  });
-
-  res.json({
-    success: true,
-    message: "Test email accepted by Resend.",
-    emailId: result.id || null
-  });
-}));
-
 /* --------------------------------------------------
    RECEIPT UPLOADS
 -------------------------------------------------- */
@@ -462,7 +438,12 @@ function saveReceipt(dataUrl, bookingId) {
   }[mimeType];
 
   const filename = `${bookingId}-${crypto.randomUUID()}${extension}`;
-  fs.writeFileSync(path.join(RECEIPTS_DIR, filename), buffer, { flag: "wx" });
+
+  fs.writeFileSync(
+    path.join(RECEIPTS_DIR, filename),
+    buffer,
+    { flag: "wx" }
+  );
 
   return {
     filename,
@@ -505,6 +486,7 @@ async function verifyAndRecordPaystackPayment(reference) {
   );
 
   const data = readData();
+
   const booking = data.bookings.find(item =>
     item.payment?.paystackReference === reference
   );
@@ -527,6 +509,7 @@ async function verifyAndRecordPaystackPayment(reference) {
 
   if (booking.paymentStatus !== "paid") {
     booking.paymentStatus = "paid";
+
     booking.payment = {
       ...booking.payment,
       status: "paid",
@@ -538,8 +521,11 @@ async function verifyAndRecordPaystackPayment(reference) {
       amountNgn: expectedKobo / 100
     };
 
-    // Payment and flight booking are separate steps.
-    if (!["ticketed", "confirmed", "cancelled", "rejected"].includes(booking.status)) {
+    if (
+      !["ticketed", "confirmed", "cancelled", "rejected"].includes(
+        booking.status
+      )
+    ) {
       booking.status = "awaiting_flight_booking";
     }
 
@@ -552,7 +538,7 @@ async function verifyAndRecordPaystackPayment(reference) {
 
 /* --------------------------------------------------
    PAYSTACK WEBHOOK
-   Must be registered before express.json().
+   Register before express.json().
 -------------------------------------------------- */
 
 app.post(
@@ -582,10 +568,18 @@ app.post(
       return res.sendStatus(401);
     }
 
-    const event = JSON.parse(req.body.toString("utf8"));
+    let event;
+
+    try {
+      event = JSON.parse(req.body.toString("utf8"));
+    } catch {
+      return res.sendStatus(400);
+    }
 
     if (event.event === "charge.success" && event.data?.reference) {
-      await verifyAndRecordPaystackPayment(String(event.data.reference));
+      await verifyAndRecordPaystackPayment(
+        String(event.data.reference)
+      );
     }
 
     res.sendStatus(200);
@@ -594,9 +588,44 @@ app.post(
 
 /* --------------------------------------------------
    JSON MIDDLEWARE
+   Must be before routes that read req.body.
 -------------------------------------------------- */
 
 app.use(express.json({ limit: "8mb" }));
+
+/* --------------------------------------------------
+   EMAIL TEST ROUTE
+-------------------------------------------------- */
+
+app.post(
+  "/api/admin/test-email",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const to = clean(
+      req.body.email || req.body.to,
+      180
+    ).toLowerCase();
+
+    if (!validEmail(to)) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter a valid test email address."
+      });
+    }
+
+    const result = await sendEmail({
+      to,
+      subject: "SkyNexa Air — Email Test",
+      html: "<h1>SkyNexa Air</h1><p>Your email connection is working.</p>"
+    });
+
+    res.json({
+      success: true,
+      message: "Test email accepted by Resend.",
+      emailId: result.id || null
+    });
+  })
+);
 
 /* --------------------------------------------------
    HEALTH CHECK
@@ -674,7 +703,10 @@ app.post("/api/bookings", asyncRoute(async (req, res) => {
     });
   }
 
-  if (body.tripType === "roundtrip" && !/^\d{4}-\d{2}-\d{2}$/.test(returnDate)) {
+  if (
+    body.tripType === "roundtrip" &&
+    !/^\d{4}-\d{2}-\d{2}$/.test(returnDate)
+  ) {
     return res.status(400).json({
       success: false,
       error: "Enter a valid return date."
@@ -682,7 +714,9 @@ app.post("/api/bookings", asyncRoute(async (req, res) => {
   }
 
   const pricePerPassenger = CABIN_PRICES[cabin];
-  const totalUsd = Math.round(pricePerPassenger * passengers * 100) / 100;
+  const totalUsd = Math.round(
+    pricePerPassenger * passengers * 100
+  ) / 100;
 
   const passengerNames = clean(
     body.passengerNames ||
@@ -705,12 +739,16 @@ app.post("/api/bookings", asyncRoute(async (req, res) => {
       destinationCity: clean(body.destinationCity, 100),
       departureDate,
       returnDate,
-      tripType: clean(body.tripType || (returnDate ? "roundtrip" : "oneway"), 20),
+      tripType: clean(
+        body.tripType || (returnDate ? "roundtrip" : "oneway"),
+        20
+      ),
       cabin
     },
 
     passengers,
     passengerNames,
+
     passengerDetails: Array.isArray(body.passengerDetails)
       ? body.passengerDetails.slice(0, 9).map(person => ({
           name: clean(person.name, 120),
@@ -731,7 +769,6 @@ app.post("/api/bookings", asyncRoute(async (req, res) => {
       pricingBasis: "per_passenger"
     },
 
-    // Compatibility fields for existing booking/admin displays.
     cabin,
     pricePerPassenger,
     totalAmount: totalUsd,
@@ -749,6 +786,7 @@ app.post("/api/bookings", asyncRoute(async (req, res) => {
 
     status: "awaiting_payment",
     paymentStatus: "unpaid",
+
     payment: {
       status: "unpaid",
       provider: "paystack",
@@ -758,6 +796,7 @@ app.post("/api/bookings", asyncRoute(async (req, res) => {
     paymentDetails: null,
     paymentProof: null,
     messages: [],
+
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
@@ -799,7 +838,10 @@ app.get("/api/bookings/:reference", (req, res) => {
     });
   }
 
-  const { booking } = findCustomerBooking(req.params.reference, email);
+  const { booking } = findCustomerBooking(
+    req.params.reference,
+    email
+  );
 
   if (!booking) {
     return res.status(404).json({
@@ -814,11 +856,13 @@ app.get("/api/bookings/:reference", (req, res) => {
     success: true,
     booking: {
       ...booking,
+
       paymentProof: booking.paymentProof
         ? {
             submittedAt: booking.paymentProof.submittedAt,
             transferReference: booking.paymentProof.transferReference,
             payerName: booking.paymentProof.payerName,
+
             receipt: booking.paymentProof.receipt
               ? {
                   submittedAt: booking.paymentProof.receipt.submittedAt,
@@ -877,18 +921,28 @@ app.post("/api/payments/initialize", asyncRoute(async (req, res) => {
     });
   }
 
-  const cabin = normalizeCabin(booking.itinerary?.cabin || booking.cabin);
+  const cabin = normalizeCabin(
+    booking.itinerary?.cabin || booking.cabin
+  );
+
   const passengers = Number(booking.passengers);
 
-  if (!cabin || !Number.isInteger(passengers) || passengers < 1 || passengers > 9) {
+  if (
+    !cabin ||
+    !Number.isInteger(passengers) ||
+    passengers < 1 ||
+    passengers > 9
+  ) {
     return res.status(400).json({
       success: false,
       error: "The saved booking fare information is invalid."
     });
   }
 
-  // Always recalculate from server-owned prices.
-  const totalUsd = Math.round(CABIN_PRICES[cabin] * passengers * 100) / 100;
+  const totalUsd = Math.round(
+    CABIN_PRICES[cabin] * passengers * 100
+  ) / 100;
+
   const conversion = await convertUsdToNgn(totalUsd);
   const expectedKobo = Math.round(conversion.amount * 100);
 
@@ -911,6 +965,7 @@ app.post("/api/payments/initialize", asyncRoute(async (req, res) => {
     amount: expectedKobo,
     currency: "NGN",
     reference: paystackReference,
+
     metadata: {
       bookingReference: booking.reference,
       cabin,
@@ -919,12 +974,17 @@ app.post("/api/payments/initialize", asyncRoute(async (req, res) => {
     }
   };
 
-  if (callbackUrl) payload.callback_url = callbackUrl;
+  if (callbackUrl) {
+    payload.callback_url = callbackUrl;
+  }
 
-  const checkout = await paystackRequest("/transaction/initialize", {
-    method: "POST",
-    body: JSON.stringify(payload)
-  });
+  const checkout = await paystackRequest(
+    "/transaction/initialize",
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }
+  );
 
   booking.fare = {
     ...booking.fare,
@@ -980,33 +1040,38 @@ app.post("/api/payments/initialize", asyncRoute(async (req, res) => {
    CUSTOMER: VERIFY PAYSTACK PAYMENT
 -------------------------------------------------- */
 
-app.get("/api/payments/verify/:reference", asyncRoute(async (req, res) => {
-  const reference = clean(req.params.reference, 120);
+app.get(
+  "/api/payments/verify/:reference",
+  asyncRoute(async (req, res) => {
+    const reference = clean(req.params.reference, 120);
 
-  const bookingBefore = readData().bookings.find(item =>
-    item.payment?.paystackReference === reference
-  );
+    const bookingBefore = readData().bookings.find(item =>
+      item.payment?.paystackReference === reference
+    );
 
-  if (!bookingBefore) {
-    return res.status(404).json({
-      success: false,
-      error: "Payment reference was not found."
+    if (!bookingBefore) {
+      return res.status(404).json({
+        success: false,
+        error: "Payment reference was not found."
+      });
+    }
+
+    const booking = await verifyAndRecordPaystackPayment(reference);
+
+    res.json({
+      success: true,
+      verified: booking.paymentStatus === "paid",
+
+      message: booking.paymentStatus === "paid"
+        ? "Payment successfully verified."
+        : "Payment has not been verified.",
+
+      bookingReference: booking.reference,
+      paymentStatus: booking.paymentStatus,
+      bookingStatus: booking.status
     });
-  }
-
-  const booking = await verifyAndRecordPaystackPayment(reference);
-
-  res.json({
-    success: true,
-    verified: booking.paymentStatus === "paid",
-    message: booking.paymentStatus === "paid"
-      ? "Payment successfully verified."
-      : "Payment has not been verified.",
-    bookingReference: booking.reference,
-    paymentStatus: booking.paymentStatus,
-    bookingStatus: booking.status
-  });
-}));
+  })
+);
 
 /* --------------------------------------------------
    CUSTOMER: RECEIPT / TRANSFER PROOF
@@ -1023,7 +1088,10 @@ app.post("/api/bookings/:reference/payment-proof", (req, res) => {
       });
     }
 
-    const { data, booking } = findCustomerBooking(req.params.reference, email);
+    const { data, booking } = findCustomerBooking(
+      req.params.reference,
+      email
+    );
 
     if (!booking) {
       return res.status(404).json({
@@ -1039,7 +1107,10 @@ app.post("/api/bookings/:reference/payment-proof", (req, res) => {
       });
     }
 
-    const receipt = saveReceipt(req.body.receipt, booking.id);
+    const receipt = saveReceipt(
+      req.body.receipt,
+      booking.id
+    );
 
     booking.paymentProof = {
       receipt,
@@ -1068,44 +1139,50 @@ app.post("/api/bookings/:reference/payment-proof", (req, res) => {
    CUSTOMER: REQUEST MANUAL PAYMENT DETAILS
 -------------------------------------------------- */
 
-app.post("/api/bookings/:reference/payment-request", (req, res) => {
-  const email = clean(req.body.email, 180).toLowerCase();
+app.post(
+  "/api/bookings/:reference/payment-request",
+  (req, res) => {
+    const email = clean(req.body.email, 180).toLowerCase();
 
-  if (!validEmail(email)) {
-    return res.status(400).json({
-      success: false,
-      error: "Enter the email used for the booking."
+    if (!validEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter the email used for the booking."
+      });
+    }
+
+    const { data, booking } = findCustomerBooking(
+      req.params.reference,
+      email
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking reference or email was not found."
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(409).json({
+        success: false,
+        error: "This booking is already paid."
+      });
+    }
+
+    booking.paymentStatus = "details_requested";
+    booking.updatedAt = new Date().toISOString();
+
+    writeData(data);
+
+    res.json({
+      success: true,
+      message: "Your request for payment instructions has been received.",
+      paymentStatus: booking.paymentStatus,
+      paymentDetails: booking.paymentDetails || null
     });
   }
-
-  const { data, booking } = findCustomerBooking(req.params.reference, email);
-
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking reference or email was not found."
-    });
-  }
-
-  if (booking.paymentStatus === "paid") {
-    return res.status(409).json({
-      success: false,
-      error: "This booking is already paid."
-    });
-  }
-
-  booking.paymentStatus = "details_requested";
-  booking.updatedAt = new Date().toISOString();
-
-  writeData(data);
-
-  res.json({
-    success: true,
-    message: "Your request for payment instructions has been received.",
-    paymentStatus: booking.paymentStatus,
-    paymentDetails: booking.paymentDetails || null
-  });
-});
+);
 
 /* --------------------------------------------------
    CUSTOMER: MESSAGES
@@ -1113,7 +1190,11 @@ app.post("/api/bookings/:reference/payment-request", (req, res) => {
 
 app.get("/api/bookings/:reference/messages", (req, res) => {
   const email = clean(req.query.email, 180).toLowerCase();
-  const { booking } = findCustomerBooking(req.params.reference, email);
+
+  const { booking } = findCustomerBooking(
+    req.params.reference,
+    email
+  );
 
   if (!booking) {
     return res.status(404).json({
@@ -1123,7 +1204,11 @@ app.get("/api/bookings/:reference/messages", (req, res) => {
   }
 
   res.setHeader("Cache-Control", "no-store");
-  res.json({ success: true, messages: booking.messages || [] });
+
+  res.json({
+    success: true,
+    messages: booking.messages || []
+  });
 });
 
 app.post("/api/bookings/:reference/messages", (req, res) => {
@@ -1137,7 +1222,10 @@ app.post("/api/bookings/:reference/messages", (req, res) => {
     });
   }
 
-  const { data, booking } = findCustomerBooking(req.params.reference, email);
+  const { data, booking } = findCustomerBooking(
+    req.params.reference,
+    email
+  );
 
   if (!booking) {
     return res.status(404).json({
@@ -1146,7 +1234,9 @@ app.post("/api/bookings/:reference/messages", (req, res) => {
     });
   }
 
-  if (!Array.isArray(booking.messages)) booking.messages = [];
+  if (!Array.isArray(booking.messages)) {
+    booking.messages = [];
+  }
 
   const item = {
     id: crypto.randomUUID(),
@@ -1158,6 +1248,7 @@ app.post("/api/bookings/:reference/messages", (req, res) => {
 
   booking.messages.push(item);
   booking.updatedAt = new Date().toISOString();
+
   writeData(data);
 
   res.status(201).json({
@@ -1198,7 +1289,12 @@ app.post("/api/flights/search", asyncRoute(async (req, res) => {
     });
   }
 
-  if (!Number.isInteger(passengers) || passengers < 1 || passengers > 9 || !cabin) {
+  if (
+    !Number.isInteger(passengers) ||
+    passengers < 1 ||
+    passengers > 9 ||
+    !cabin
+  ) {
     return res.status(400).json({
       success: false,
       error: "Check passenger count and cabin class."
@@ -1219,22 +1315,30 @@ app.post("/api/flights/search", asyncRoute(async (req, res) => {
     });
   }
 
-  const response = await fetch("https://api.duffel.com/air/offer_requests", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${DUFFEL_ACCESS_TOKEN}`,
-      "Duffel-Version": "v2",
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      data: {
-        slices,
-        passengers: Array.from({ length: passengers }, () => ({ type: "adult" })),
-        cabin_class: cabin,
-        return_offers: true
-      }
-    })
-  });
+  const response = await fetch(
+    "https://api.duffel.com/air/offer_requests",
+    {
+      method: "POST",
+
+      headers: {
+        Authorization: `Bearer ${DUFFEL_ACCESS_TOKEN}`,
+        "Duffel-Version": "v2",
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        data: {
+          slices,
+          passengers: Array.from(
+            { length: passengers },
+            () => ({ type: "adult" })
+          ),
+          cabin_class: cabin,
+          return_offers: true
+        }
+      })
+    }
+  );
 
   const result = await response.json().catch(() => ({}));
 
@@ -1272,336 +1376,410 @@ app.get("/api/admin/bookings", requireAdmin, (req, res) => {
    ADMIN: UPDATE BOOKING STATUS
 -------------------------------------------------- */
 
-app.patch("/api/admin/bookings/:id/status", requireAdmin, (req, res) => {
-  const status = clean(req.body.status, 50);
+app.patch(
+  "/api/admin/bookings/:id/status",
+  requireAdmin,
+  (req, res) => {
+    const status = clean(req.body.status, 50);
 
-  if (!BOOKING_STATUSES.includes(status)) {
-    return res.status(400).json({
-      success: false,
-      error: "Invalid booking status."
+    if (!BOOKING_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid booking status."
+      });
+    }
+
+    const data = readData();
+
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking not found."
+      });
+    }
+
+    if (
+      status === "ticketed" &&
+      booking.paymentStatus !== "paid"
+    ) {
+      return res.status(409).json({
+        success: false,
+        error: "Verify payment before marking a booking as ticketed."
+      });
+    }
+
+    booking.status = status;
+    booking.updatedAt = new Date().toISOString();
+
+    writeData(data);
+
+    res.json({
+      success: true,
+      message: "Booking status updated.",
+      booking
     });
   }
-
-  const data = readData();
-  const booking = data.bookings.find(item => item.id === req.params.id);
-
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking not found."
-    });
-  }
-
-  if (status === "ticketed" && booking.paymentStatus !== "paid") {
-    return res.status(409).json({
-      success: false,
-      error: "Verify payment before marking a booking as ticketed."
-    });
-  }
-
-  booking.status = status;
-  booking.updatedAt = new Date().toISOString();
-
-  writeData(data);
-
-  res.json({
-    success: true,
-    message: "Booking status updated.",
-    booking
-  });
-});
+);
 
 /* --------------------------------------------------
    ADMIN: PAYMENT STATUS
 -------------------------------------------------- */
 
-app.patch("/api/admin/bookings/:id/payment-status", requireAdmin, (req, res) => {
-  const status = clean(req.body.status, 40);
+app.patch(
+  "/api/admin/bookings/:id/payment-status",
+  requireAdmin,
+  (req, res) => {
+    const status = clean(req.body.status, 40);
 
-  const allowed = [
-    "unpaid",
-    "pending",
-    "paid",
-    "failed",
-    "refunded",
-    "proof_submitted",
-    "details_requested",
-    "details_sent"
-  ];
+    const allowed = [
+      "unpaid",
+      "pending",
+      "paid",
+      "failed",
+      "refunded",
+      "proof_submitted",
+      "details_requested",
+      "details_sent"
+    ];
 
-  if (!allowed.includes(status)) {
-    return res.status(400).json({
-      success: false,
-      error: "Invalid payment status."
+    if (!allowed.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid payment status."
+      });
+    }
+
+    const data = readData();
+
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking not found."
+      });
+    }
+
+    if (
+      status === "paid" &&
+      booking.payment?.provider === "paystack" &&
+      booking.payment?.status !== "paid"
+    ) {
+      return res.status(409).json({
+        success: false,
+        error: "Paystack payments must be verified through Paystack before marking paid."
+      });
+    }
+
+    booking.paymentStatus = status;
+
+    booking.payment = {
+      ...(booking.payment || {}),
+      status
+    };
+
+    booking.updatedAt = new Date().toISOString();
+
+    writeData(data);
+
+    res.json({
+      success: true,
+      message: "Payment status updated.",
+      booking
     });
   }
-
-  const data = readData();
-  const booking = data.bookings.find(item => item.id === req.params.id);
-
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking not found."
-    });
-  }
-
-  // A Paystack payment can only be marked paid by server verification.
-  if (
-    status === "paid" &&
-    booking.payment?.provider === "paystack" &&
-    booking.payment?.status !== "paid"
-  ) {
-    return res.status(409).json({
-      success: false,
-      error: "Paystack payments must be verified through Paystack before marking paid."
-    });
-  }
-
-  booking.paymentStatus = status;
-  booking.payment = {
-    ...(booking.payment || {}),
-    status
-  };
-
-  booking.updatedAt = new Date().toISOString();
-  writeData(data);
-
-  res.json({
-    success: true,
-    message: "Payment status updated.",
-    booking
-  });
-});
+);
 
 /* --------------------------------------------------
    ADMIN: PAYMENT DETAILS
 -------------------------------------------------- */
 
-app.post("/api/admin/bookings/:id/payment-details", requireAdmin, asyncRoute(async (req, res) => {
-  const data = readData();
-  const booking = data.bookings.find(item => item.id === req.params.id);
+app.post(
+  "/api/admin/bookings/:id/payment-details",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const data = readData();
 
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking not found."
-    });
-  }
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
 
-  const bankName = clean(req.body.bankName, 100);
-  const accountName = clean(req.body.accountName, 120);
-  const accountNumber = clean(req.body.accountNumber, 50);
-  const amount = Number(req.body.amount);
-  const currency = clean(req.body.currency || "NGN", 5).toUpperCase();
-  const instructions = clean(req.body.instructions, 500);
-
-  if (
-    !bankName ||
-    !accountName ||
-    !accountNumber ||
-    !Number.isFinite(amount) ||
-    amount <= 0
-  ) {
-    return res.status(400).json({
-      success: false,
-      error: "Enter valid bank details and amount."
-    });
-  }
-
-  booking.paymentDetails = {
-    bankName,
-    accountName,
-    accountNumber,
-    amount,
-    currency,
-    instructions,
-    createdAt: new Date().toISOString()
-  };
-
-  booking.paymentStatus = "details_sent";
-  booking.updatedAt = new Date().toISOString();
-
-  writeData(data);
-
-  if (RESEND_API_KEY) {
-    try {
-      await sendEmail({
-        to: booking.customer.email,
-        subject: "SkyNexa Air — Payment Instructions",
-        html: `
-          <h1>SkyNexa Air</h1>
-          <p>Hello ${escapeHtml(booking.customer.name)},</p>
-          <p>Payment instructions for booking <strong>${escapeHtml(booking.reference)}</strong>:</p>
-          <p>Bank: ${escapeHtml(bankName)}</p>
-          <p>Account name: ${escapeHtml(accountName)}</p>
-          <p>Account number: ${escapeHtml(accountNumber)}</p>
-          <p>Amount: ${escapeHtml(formatMoney(amount, currency))}</p>
-          <p>${escapeHtml(instructions)}</p>
-          <p>Payment must be verified, and your flight must still be booked and ticketed.</p>
-        `
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking not found."
       });
-    } catch (error) {
-      console.error("Payment email error:", error.message);
     }
-  }
 
-  res.json({
-    success: true,
-    message: "Payment details saved.",
-    booking
-  });
-}));
+    const bankName = clean(req.body.bankName, 100);
+    const accountName = clean(req.body.accountName, 120);
+    const accountNumber = clean(req.body.accountNumber, 50);
+    const amount = Number(req.body.amount);
+    const currency = clean(
+      req.body.currency || "NGN",
+      5
+    ).toUpperCase();
+    const instructions = clean(req.body.instructions, 500);
+
+    if (
+      !bankName ||
+      !accountName ||
+      !accountNumber ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter valid bank details and amount."
+      });
+    }
+
+    booking.paymentDetails = {
+      bankName,
+      accountName,
+      accountNumber,
+      amount,
+      currency,
+      instructions,
+      createdAt: new Date().toISOString()
+    };
+
+    booking.paymentStatus = "details_sent";
+    booking.updatedAt = new Date().toISOString();
+
+    writeData(data);
+
+    if (RESEND_API_KEY) {
+      try {
+        await sendEmail({
+          to: booking.customer.email,
+          subject: "SkyNexa Air — Payment Instructions",
+
+          html: `
+            <h1>SkyNexa Air</h1>
+            <p>Hello ${escapeHtml(booking.customer.name)},</p>
+            <p>Payment instructions for booking
+            <strong>${escapeHtml(booking.reference)}</strong>:</p>
+            <p>Bank: ${escapeHtml(bankName)}</p>
+            <p>Account name: ${escapeHtml(accountName)}</p>
+            <p>Account number: ${escapeHtml(accountNumber)}</p>
+            <p>Amount: ${escapeHtml(formatMoney(amount, currency))}</p>
+            <p>${escapeHtml(instructions)}</p>
+            <p>Payment must be verified, and your flight must still be booked and ticketed.</p>
+          `
+        });
+      } catch (error) {
+        console.error("Payment email error:", error.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: "Payment details saved.",
+      booking
+    });
+  })
+);
 
 /* --------------------------------------------------
-   ADMIN: CONFIRM FARE COMPATIBILITY ENDPOINT
-   The fixed server-side prices remain authoritative.
+   ADMIN: CONFIRM FARE
 -------------------------------------------------- */
 
-app.post("/api/admin/bookings/:id/confirm-fare", requireAdmin, (req, res) => {
-  const data = readData();
-  const booking = data.bookings.find(item => item.id === req.params.id);
+app.post(
+  "/api/admin/bookings/:id/confirm-fare",
+  requireAdmin,
+  (req, res) => {
+    const data = readData();
 
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking not found."
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking not found."
+      });
+    }
+
+    const cabin = normalizeCabin(
+      booking.itinerary?.cabin || booking.cabin
+    );
+
+    const passengers = Number(booking.passengers);
+
+    if (
+      !cabin ||
+      !Number.isInteger(passengers) ||
+      passengers < 1
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Saved booking fare information is invalid."
+      });
+    }
+
+    const totalUsd = CABIN_PRICES[cabin] * passengers;
+
+    booking.fare = {
+      confirmed: true,
+      cabin,
+      cabinName: CABIN_NAMES[cabin],
+      currency: "USD",
+      pricePerPassenger: CABIN_PRICES[cabin],
+      passengers,
+      totalUsd,
+      pricingBasis: "per_passenger"
+    };
+
+    booking.totalAmount = totalUsd;
+    booking.currency = "USD";
+    booking.updatedAt = new Date().toISOString();
+
+    writeData(data);
+
+    res.json({
+      success: true,
+      message: "The fixed SkyNexa Air fare is confirmed.",
+      booking
     });
   }
-
-  const cabin = normalizeCabin(booking.itinerary?.cabin || booking.cabin);
-  const passengers = Number(booking.passengers);
-
-  if (!cabin || !Number.isInteger(passengers) || passengers < 1) {
-    return res.status(400).json({
-      success: false,
-      error: "Saved booking fare information is invalid."
-    });
-  }
-
-  const totalUsd = CABIN_PRICES[cabin] * passengers;
-
-  booking.fare = {
-    confirmed: true,
-    cabin,
-    cabinName: CABIN_NAMES[cabin],
-    currency: "USD",
-    pricePerPassenger: CABIN_PRICES[cabin],
-    passengers,
-    totalUsd,
-    pricingBasis: "per_passenger"
-  };
-
-  booking.totalAmount = totalUsd;
-  booking.currency = "USD";
-  booking.updatedAt = new Date().toISOString();
-
-  writeData(data);
-
-  res.json({
-    success: true,
-    message: "The fixed SkyNexa Air fare is confirmed.",
-    booking
-  });
-});
+);
 
 /* --------------------------------------------------
    ADMIN: VIEW RECEIPT
 -------------------------------------------------- */
 
-app.get("/api/admin/bookings/:id/payment-receipt", requireAdmin, (req, res) => {
-  const data = readData();
-  const booking = data.bookings.find(item => item.id === req.params.id);
-  const receipt = booking?.paymentProof?.receipt;
+app.get(
+  "/api/admin/bookings/:id/payment-receipt",
+  requireAdmin,
+  (req, res) => {
+    const data = readData();
 
-  if (!receipt?.filename) {
-    return res.status(404).json({
-      success: false,
-      error: "No receipt is available."
-    });
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
+
+    const receipt = booking?.paymentProof?.receipt;
+
+    if (!receipt?.filename) {
+      return res.status(404).json({
+        success: false,
+        error: "No receipt is available."
+      });
+    }
+
+    if (!/^[a-zA-Z0-9-]+\.(jpg|png|webp)$/.test(receipt.filename)) {
+      return res.status(400).json({
+        success: false,
+        error: "Receipt filename is invalid."
+      });
+    }
+
+    const filepath = path.join(
+      RECEIPTS_DIR,
+      receipt.filename
+    );
+
+    if (!fs.existsSync(filepath)) {
+      return res.status(404).json({
+        success: false,
+        error: "Receipt file could not be found."
+      });
+    }
+
+    res.setHeader(
+      "Content-Type",
+      receipt.mimeType || "application/octet-stream"
+    );
+
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile(filepath);
   }
-
-  if (!/^[a-zA-Z0-9-]+\.(jpg|png|webp)$/.test(receipt.filename)) {
-    return res.status(400).json({
-      success: false,
-      error: "Receipt filename is invalid."
-    });
-  }
-
-  const filepath = path.join(RECEIPTS_DIR, receipt.filename);
-
-  if (!fs.existsSync(filepath)) {
-    return res.status(404).json({
-      success: false,
-      error: "Receipt file could not be found."
-    });
-  }
-
-  res.setHeader("Content-Type", receipt.mimeType || "application/octet-stream");
-  res.setHeader("Cache-Control", "no-store");
-  res.sendFile(filepath);
-});
+);
 
 /* --------------------------------------------------
    ADMIN: MESSAGES
 -------------------------------------------------- */
 
-app.get("/api/admin/bookings/:id/messages", requireAdmin, (req, res) => {
-  const booking = readData().bookings.find(item => item.id === req.params.id);
+app.get(
+  "/api/admin/bookings/:id/messages",
+  requireAdmin,
+  (req, res) => {
+    const booking = readData().bookings.find(
+      item => item.id === req.params.id
+    );
 
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking not found."
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking not found."
+      });
+    }
+
+    res.json({
+      success: true,
+      messages: booking.messages || []
     });
   }
+);
 
-  res.json({
-    success: true,
-    messages: booking.messages || []
-  });
-});
+app.post(
+  "/api/admin/bookings/:id/messages",
+  requireAdmin,
+  (req, res) => {
+    const message = clean(req.body.message, 2000);
 
-app.post("/api/admin/bookings/:id/messages", requireAdmin, (req, res) => {
-  const message = clean(req.body.message, 2000);
+    if (message.length < 2) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter a message."
+      });
+    }
 
-  if (message.length < 2) {
-    return res.status(400).json({
-      success: false,
-      error: "Enter a message."
+    const data = readData();
+
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking not found."
+      });
+    }
+
+    if (!Array.isArray(booking.messages)) {
+      booking.messages = [];
+    }
+
+    const item = {
+      id: crypto.randomUUID(),
+      sender: "admin",
+      message,
+      createdAt: new Date().toISOString(),
+      read: false
+    };
+
+    booking.messages.push(item);
+    booking.updatedAt = new Date().toISOString();
+
+    writeData(data);
+
+    res.status(201).json({
+      success: true,
+      message: "Reply sent.",
+      item
     });
   }
-
-  const data = readData();
-  const booking = data.bookings.find(item => item.id === req.params.id);
-
-  if (!booking) {
-    return res.status(404).json({
-      success: false,
-      error: "Booking not found."
-    });
-  }
-
-  if (!Array.isArray(booking.messages)) booking.messages = [];
-
-  const item = {
-    id: crypto.randomUUID(),
-    sender: "admin",
-    message,
-    createdAt: new Date().toISOString(),
-    read: false
-  };
-
-  booking.messages.push(item);
-  booking.updatedAt = new Date().toISOString();
-  writeData(data);
-
-  res.status(201).json({
-    success: true,
-    message: "Reply sent.",
-    item
-  });
-});
+);
 
 /* --------------------------------------------------
    ADMIN: FLIGHT LISTINGS
@@ -1615,7 +1793,9 @@ app.get("/api/admin/flights", requireAdmin, (req, res) => {
 });
 
 app.get("/api/flights", (req, res) => {
-  const flights = readData().flights.filter(item => item.status === "published");
+  const flights = readData().flights.filter(
+    item => item.status === "published"
+  );
 
   res.json({
     success: true,
@@ -1626,7 +1806,9 @@ app.get("/api/flights", (req, res) => {
 });
 
 app.get("/api/flights/listings", (req, res) => {
-  const flights = readData().flights.filter(item => item.status === "published");
+  const flights = readData().flights.filter(
+    item => item.status === "published"
+  );
 
   res.json({
     success: true,
@@ -1665,6 +1847,7 @@ app.post("/api/admin/flights", requireAdmin, (req, res) => {
   }
 
   const data = readData();
+
   data.flights.unshift(flight);
   writeData(data);
 
@@ -1676,7 +1859,10 @@ app.post("/api/admin/flights", requireAdmin, (req, res) => {
 
 app.patch("/api/admin/flights/:id", requireAdmin, (req, res) => {
   const data = readData();
-  const flight = data.flights.find(item => item.id === req.params.id);
+
+  const flight = data.flights.find(
+    item => item.id === req.params.id
+  );
 
   if (!flight) {
     return res.status(404).json({
@@ -1703,9 +1889,12 @@ app.patch("/api/admin/flights/:id", requireAdmin, (req, res) => {
     }
   }
 
-  if (flight.status !== "published") flight.status = "draft";
+  if (flight.status !== "published") {
+    flight.status = "draft";
+  }
 
   flight.updatedAt = new Date().toISOString();
+
   writeData(data);
 
   res.json({
@@ -1718,7 +1907,9 @@ app.delete("/api/admin/flights/:id", requireAdmin, (req, res) => {
   const data = readData();
   const before = data.flights.length;
 
-  data.flights = data.flights.filter(item => item.id !== req.params.id);
+  data.flights = data.flights.filter(
+    item => item.id !== req.params.id
+  );
 
   if (data.flights.length === before) {
     return res.status(404).json({
@@ -1742,7 +1933,9 @@ app.delete("/api/admin/flights/:id", requireAdmin, (req, res) => {
 app.use((error, req, res, next) => {
   console.error("SkyNexa API error:", error);
 
-  if (res.headersSent) return next(error);
+  if (res.headersSent) {
+    return next(error);
+  }
 
   res.status(500).json({
     success: false,
