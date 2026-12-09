@@ -385,3 +385,771 @@ footer a { color:var(--gold); }
   <div>All fares are subject to supplier availability and confirmation.</div>
   <div>© <span id="year"></span> SkyNexa Air. All rights reserved.</div>
 </footer>
+<script>
+"use strict";
+
+const API = "";
+const $ = (id) => document.getElementById(id);
+
+$("year").textContent = new Date().getFullYear();
+
+const params = new URLSearchParams(window.location.search);
+const isAdminPage = window.location.pathname.replace(/\/+$/, "") === "/admin";
+
+if (isAdminPage) {
+  $("adminPanel").style.display = "block";
+  $("booking").classList.add("hidden");
+  $("lookup").classList.add("hidden");
+  $("contact").classList.add("hidden");
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
+
+function showMessage(element, message, type = "") {
+  element.innerHTML = message
+    ? `<div class="notice ${type}">${escapeHTML(message)}</div>`
+    : "";
+}
+
+async function apiRequest(url, options = {}) {
+  const response = await fetch(API + url, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || data.message || "The request could not be completed.");
+  }
+
+  return data;
+}
+
+function moneyNGN(amount) {
+  const number = Number(amount);
+  if (!Number.isFinite(number)) return "Not confirmed";
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 2
+  }).format(number);
+}
+
+function getBookingReference(booking) {
+  return booking.reference || booking.bookingReference || booking.id || "";
+}
+
+function getPaymentDetails(booking) {
+  return booking.paymentDetails || {};
+}
+
+function getAdminKey() {
+  return sessionStorage.getItem("skynexaAdminKey") || "";
+}
+
+function adminHeaders() {
+  return { "x-admin-key": getAdminKey() };
+}
+
+let currentBooking = null;
+let currentBookingEmail = "";
+
+$("bookingForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const button = $("submitBooking");
+  const message = $("bookingMessage");
+  button.disabled = true;
+  button.textContent = "Submitting...";
+  showMessage(message, "");
+
+  const form = new FormData(event.currentTarget);
+  const payload = Object.fromEntries(form.entries());
+
+  payload.passengers = Number(payload.passengers);
+
+  if (payload.tripType === "round-trip" && !payload.returnDate) {
+    showMessage(message, "Please select a return date for a round-trip request.", "error");
+    button.disabled = false;
+    button.textContent = "Submit Booking Request";
+    return;
+  }
+
+  if (payload.returnDate && payload.returnDate < payload.departureDate) {
+    showMessage(message, "The return date cannot be earlier than the departure date.", "error");
+    button.disabled = false;
+    button.textContent = "Submit Booking Request";
+    return;
+  }
+
+  try {
+    const result = await apiRequest("/api/bookings", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    const booking = result.booking || result;
+    const reference = getBookingReference(booking);
+
+    if (!reference) {
+      throw new Error("Your request was submitted, but the booking reference was not returned. Please contact support.");
+    }
+
+    currentBookingEmail = payload.email;
+    currentBooking = booking;
+
+    localStorage.setItem("skynexaPendingReference", reference);
+    localStorage.setItem("skynexaPendingEmail", payload.email);
+
+    $("lookupReference").value = reference;
+    $("lookupEmail").value = payload.email;
+
+    showMessage(
+      message,
+      `Your booking request has been submitted. Your reference is ${reference}. Save this reference to check your booking status.`,
+      "success"
+    );
+
+    $("bookingForm").reset();
+    $("passengers").value = "1";
+
+    await loadCustomerBooking(reference, payload.email);
+  } catch (error) {
+    showMessage(message, error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Submit Booking Request";
+  }
+});
+
+$("lookupForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const reference = $("lookupReference").value.trim();
+  const email = $("lookupEmail").value.trim();
+
+  if (!reference || !email) return;
+
+  await loadCustomerBooking(reference, email);
+});
+
+async function loadCustomerBooking(reference, email) {
+  const message = $("lookupMessage");
+  const output = $("bookingDetails");
+
+  showMessage(message, "Loading your booking...");
+  output.innerHTML = "";
+
+  try {
+    const result = await apiRequest(
+      `/api/bookings/${encodeURIComponent(reference)}?email=${encodeURIComponent(email)}`
+    );
+
+    const booking = result.booking || result;
+
+    currentBooking = booking;
+    currentBookingEmail = email;
+
+    renderCustomerBooking(booking, email);
+    showMessage(message, "Booking details loaded.", "success");
+  } catch (error) {
+    showMessage(message, error.message, "error");
+  }
+}
+
+function renderCustomerBooking(booking, email) {
+  const output = $("bookingDetails");
+  const reference = getBookingReference(booking);
+  const payment = getPaymentDetails(booking);
+  const status = booking.status || "pending";
+  const paymentStatus = String(booking.paymentStatus || "unpaid").toLowerCase();
+
+  const supplierVerified =
+    payment.supplierVerified === true &&
+    String(payment.currency || booking.currency || "").toUpperCase() === "NGN" &&
+    Number(payment.amount || booking.amount) > 0;
+
+  const fareAmount = Number(payment.amount || booking.amount);
+
+  let paymentArea = "";
+
+  if (paymentStatus === "paid") {
+    paymentArea = `
+      <div class="notice success">
+        Payment has been recorded as received.
+        Your ticket is not considered issued until the booking team confirms
+        the supplier booking and provides your ticket.
+      </div>`;
+  } else if (supplierVerified) {
+    paymentArea = `
+      <div class="notice success">
+        <strong>Supplier fare confirmed</strong><br>
+        Confirmed amount: ${escapeHTML(moneyNGN(fareAmount))}<br>
+        Currency: NGN
+      </div>
+      <button class="btn btn-gold full" id="paystackButton" type="button">
+        Pay Securely with Paystack
+      </button>
+      <p class="section-intro">
+        You will be redirected to Paystack to complete payment securely.
+      </p>`;
+  } else {
+    paymentArea = `
+      <div class="notice warning">
+        Your final fare and seat availability are still awaiting supplier
+        confirmation. Payment is not available yet. Please check again later.
+      </div>`;
+  }
+
+  output.innerHTML = `
+    <div class="booking-result">
+      <h3>Your Booking Request</h3>
+      <p><strong>Reference:</strong> ${escapeHTML(reference)}</p>
+      <p><strong>Route:</strong>
+        ${escapeHTML(booking.origin || "")}
+        to ${escapeHTML(booking.destination || "")}
+      </p>
+      <p><strong>Departure:</strong> ${escapeHTML(booking.departureDate || "Not provided")}</p>
+      <p><strong>Return:</strong> ${escapeHTML(booking.returnDate || "One way / not provided")}</p>
+      <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers || "Not provided")}</p>
+      <p><strong>Cabin:</strong> ${escapeHTML(booking.cabin || "Not provided")}</p>
+      <p><strong>Booking status:</strong>
+        <span class="status">${escapeHTML(status)}</span>
+      </p>
+      <p><strong>Payment status:</strong>
+        <span class="status">${escapeHTML(paymentStatus)}</span>
+      </p>
+      ${paymentArea}
+      <hr>
+      <h3>Messages with SkyNexa Air</h3>
+      <div id="customerMessages">Loading messages...</div>
+      <form id="customerMessageForm">
+        <div class="field">
+          <label for="customerMessage">Send a message</label>
+          <textarea id="customerMessage" required maxlength="2000" placeholder="Type your message"></textarea>
+        </div>
+        <button class="btn" type="submit">Send Message</button>
+      </form>
+    </div>`;
+
+  if (supplierVerified && paymentStatus !== "paid") {
+    $("paystackButton").addEventListener("click", () => {
+      initializePaystack(reference, email);
+    });
+  }
+
+  $("customerMessageForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const text = $("customerMessage").value.trim();
+    if (!text) return;
+
+    const button = event.submitter;
+    button.disabled = true;
+
+    try {
+      await apiRequest(`/api/bookings/${encodeURIComponent(reference)}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ email, message: text })
+      });
+
+      $("customerMessage").value = "";
+      await loadCustomerMessages(reference, email);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  loadCustomerMessages(reference, email);
+}
+
+async function initializePaystack(reference, email) {
+  const button = $("paystackButton");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Connecting to Paystack...";
+  }
+
+  try {
+    const result = await apiRequest("/api/payments/initialize", {
+      method: "POST",
+      body: JSON.stringify({ reference, email })
+    });
+
+    const authorizationUrl =
+      result.authorizationUrl ||
+      result.authorization_url ||
+      result.data?.authorization_url;
+
+    if (!authorizationUrl || !/^https:\/\/(checkout\.)?paystack\.com\//i.test(authorizationUrl)) {
+      throw new Error("Paystack did not return a valid checkout link. Please contact support.");
+    }
+
+    localStorage.setItem("skynexaPendingReference", reference);
+    localStorage.setItem("skynexaPendingEmail", email);
+
+    window.location.assign(authorizationUrl);
+  } catch (error) {
+    showMessage($("lookupMessage"), error.message, "error");
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Pay Securely with Paystack";
+    }
+  }
+}
+
+async function loadCustomerMessages(reference, email) {
+  const box = $("customerMessages");
+  if (!box) return;
+
+  try {
+    const result = await apiRequest(
+      `/api/bookings/${encodeURIComponent(reference)}/messages?email=${encodeURIComponent(email)}`
+    );
+
+    const messages = result.messages || [];
+
+    if (!messages.length) {
+      box.innerHTML = `<p class="section-intro">No messages yet.</p>`;
+      return;
+    }
+
+    box.innerHTML = messages.map(item => `
+      <div class="message ${item.sender === "admin" ? "admin" : ""}">
+        <strong>${escapeHTML(item.sender === "admin" ? "SkyNexa Air" : "You")}</strong>
+        <div>${escapeHTML(item.message || item.text || "")}</div>
+        <small>${escapeHTML(item.createdAt || item.created_at || "")}</small>
+      </div>
+    `).join("");
+  } catch (error) {
+    box.textContent = error.message;
+  }
+}
+
+async function verifyPaystackReturn() {
+  if (!params.has("paystack")) return;
+
+  const reference =
+    params.get("reference") ||
+    params.get("trxref") ||
+    localStorage.getItem("skynexaPendingReference");
+
+  const email = localStorage.getItem("skynexaPendingEmail") || "";
+
+  if (!reference) {
+    showMessage($("lookupMessage"), "Payment return detected, but the transaction reference could not be found. Please contact support.", "error");
+    return;
+  }
+
+  $("lookupReference").value = reference;
+  if (email) $("lookupEmail").value = email;
+
+  showMessage($("lookupMessage"), "Verifying your Paystack payment. Please wait...");
+
+  try {
+    const result = await apiRequest(
+      `/api/payments/verify/${encodeURIComponent(reference)}`
+    );
+
+    const paid = result.paid === true ||
+      result.status === "success" ||
+      result.paymentStatus === "paid";
+
+    if (paid) {
+      showMessage(
+        $("lookupMessage"),
+        "Payment verified successfully. Your booking team will proceed with the next confirmation steps. Your ticket is not issued until supplier booking is completed.",
+        "success"
+      );
+    } else {
+      showMessage(
+        $("lookupMessage"),
+        result.message || "Payment has not yet been confirmed. Please check your booking status again.",
+        "warning"
+      );
+    }
+
+    if (email) {
+      await loadCustomerBooking(reference, email);
+    }
+  } catch (error) {
+    showMessage(
+      $("lookupMessage"),
+      "We could not verify the payment at this moment. Do not pay again until you check your booking status or contact support. " + error.message,
+      "error"
+    );
+  }
+
+  history.replaceState({}, document.title, window.location.pathname);
+}
+
+verifyPaystackReturn();
+</script>
+<script>
+/* ADMINISTRATOR DASHBOARD */
+
+let adminBookings = [];
+let selectedAdminBooking = null;
+
+function adminRequest(url, options = {}) {
+  return apiRequest(url, {
+    ...options,
+    headers: {
+      ...adminHeaders(),
+      ...(options.headers || {})
+    }
+  });
+}
+
+$("adminLoginButton").addEventListener("click", async () => {
+  const key = $("adminKey").value.trim();
+
+  if (!key) {
+    showMessage($("adminLoginMessage"), "Enter your administrator API key.", "error");
+    return;
+  }
+
+  sessionStorage.setItem("skynexaAdminKey", key);
+
+  try {
+    await loadAdminBookings();
+    $("adminLogin").classList.add("hidden");
+    $("adminDashboard").classList.remove("hidden");
+    showMessage($("adminLoginMessage"), "");
+  } catch (error) {
+    sessionStorage.removeItem("skynexaAdminKey");
+    showMessage($("adminLoginMessage"), error.message, "error");
+  }
+});
+
+$("refreshAdmin").addEventListener("click", loadAdminBookings);
+
+$("adminLogout").addEventListener("click", () => {
+  sessionStorage.removeItem("skynexaAdminKey");
+  $("adminDashboard").classList.add("hidden");
+  $("adminLogin").classList.remove("hidden");
+  $("adminKey").value = "";
+  $("adminBookings").innerHTML = "";
+  showMessage($("adminMessage"), "You have logged out.", "success");
+});
+
+async function loadAdminBookings() {
+  showMessage($("adminMessage"), "Loading booking requests...");
+
+  try {
+    const result = await adminRequest("/api/admin/bookings");
+    adminBookings = Array.isArray(result)
+      ? result
+      : result.bookings || [];
+
+    renderAdminBookings();
+    showMessage($("adminMessage"), `${adminBookings.length} booking request(s) loaded.`, "success");
+  } catch (error) {
+    showMessage($("adminMessage"), error.message, "error");
+    throw error;
+  }
+}
+
+function renderAdminBookings() {
+  const container = $("adminBookings");
+
+  if (!adminBookings.length) {
+    container.innerHTML = `<div class="notice">No booking requests found.</div>`;
+    return;
+  }
+
+  container.innerHTML = adminBookings.map((booking, index) => {
+    const reference = getBookingReference(booking);
+    const payment = getPaymentDetails(booking);
+
+    return `
+      <div class="booking-result">
+        <h3>${escapeHTML(booking.contactName || booking.name || "Customer booking")}</h3>
+        <p><strong>Reference:</strong> ${escapeHTML(reference)}</p>
+        <p><strong>Route:</strong>
+          ${escapeHTML(booking.origin || "")}
+          to ${escapeHTML(booking.destination || "")}
+        </p>
+        <p><strong>Travel date:</strong> ${escapeHTML(booking.departureDate || "")}</p>
+        <p><strong>Email:</strong> ${escapeHTML(booking.email || "")}</p>
+        <p><strong>Phone:</strong> ${escapeHTML(booking.phone || "")}</p>
+        <p><strong>Cabin:</strong> ${escapeHTML(booking.cabin || "")}</p>
+        <p><strong>Passengers:</strong> ${escapeHTML(booking.passengers || "")}</p>
+        <p><strong>Booking status:</strong>
+          <span class="status">${escapeHTML(booking.status || "pending")}</span>
+        </p>
+        <p><strong>Payment status:</strong>
+          <span class="status">${escapeHTML(booking.paymentStatus || "unpaid")}</span>
+        </p>
+        <p><strong>Supplier fare:</strong>
+          ${payment.supplierVerified
+            ? escapeHTML(moneyNGN(payment.amount || booking.amount))
+            : "Not yet confirmed"}
+        </p>
+        <div class="actions">
+          <button class="btn btn-small" type="button" data-admin-view="${index}">
+            Manage Booking
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  container.querySelectorAll("[data-admin-view]").forEach(button => {
+    button.addEventListener("click", () => {
+      const booking = adminBookings[Number(button.dataset.adminView)];
+      if (booking) renderAdminBookingEditor(booking);
+    });
+  });
+}
+
+function renderAdminBookingEditor(booking) {
+  selectedAdminBooking = booking;
+
+  const reference = getBookingReference(booking);
+  const payment = getPaymentDetails(booking);
+  const id = booking.id;
+
+  const editor = document.createElement("div");
+  editor.className = "booking-result";
+
+  editor.innerHTML = `
+    <hr>
+    <h3>Manage Booking: ${escapeHTML(reference)}</h3>
+
+    <div class="notice warning">
+      Confirm the actual fare and availability with the flight supplier
+      before enabling customer payment. Enter the final amount in Nigerian
+      naira (NGN), not an estimate.
+    </div>
+
+    <form id="confirmFareForm">
+      <div class="field">
+        <label for="confirmedFare">Supplier-confirmed fare (NGN)</label>
+        <input
+          id="confirmedFare"
+          type="number"
+          min="1"
+          step="0.01"
+          required
+          value="${payment.supplierVerified ? escapeHTML(payment.amount || booking.amount || "") : ""}"
+          placeholder="Enter confirmed amount in NGN">
+      </div>
+      <button class="btn btn-gold" type="submit">Confirm Supplier Fare</button>
+    </form>
+
+    <hr>
+
+    <form id="bookingStatusForm">
+      <div class="field">
+        <label for="bookingStatus">Booking status</label>
+        <select id="bookingStatus">
+          ${["pending","processing","confirmed","cancelled","rejected"].map(status =>
+            `<option value="${status}" ${String(booking.status).toLowerCase() === status ? "selected" : ""}>${status}</option>`
+          ).join("")}
+        </select>
+      </div>
+      <button class="btn" type="submit">Update Booking Status</button>
+    </form>
+
+    <hr>
+
+    <h3>Payment Information</h3>
+    <p><strong>Payment status:</strong> ${escapeHTML(booking.paymentStatus || "unpaid")}</p>
+    <p><strong>Confirmed fare:</strong> ${payment.supplierVerified ? escapeHTML(moneyNGN(payment.amount || booking.amount)) : "Not confirmed"}</p>
+    <p><strong>Currency:</strong> ${escapeHTML(payment.currency || booking.currency || "Not set")}</p>
+
+    <div class="actions">
+      <button class="btn btn-small" id="viewReceiptButton" type="button">View Payment Receipt</button>
+    </div>
+
+    <hr>
+
+    <h3>Customer Conversation</h3>
+    <div id="adminConversation">Loading messages...</div>
+
+    <form id="adminReplyForm">
+      <div class="field">
+        <label for="adminReply">Reply to customer</label>
+        <textarea id="adminReply" required maxlength="2000" placeholder="Write your reply"></textarea>
+      </div>
+      <button class="btn" type="submit">Send Reply</button>
+    </form>
+  `;
+
+  const existing = $("adminBookingEditor");
+  if (existing) existing.remove();
+
+  editor.id = "adminBookingEditor";
+  $("adminBookings").prepend(editor);
+
+  $("confirmFareForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const amount = Number($("confirmedFare").value);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      alert("Enter a valid supplier-confirmed fare in NGN.");
+      return;
+    }
+
+    const button = event.submitter;
+    button.disabled = true;
+    button.textContent = "Saving confirmed fare...";
+
+    try {
+      await adminRequest(`/api/admin/bookings/${encodeURIComponent(id)}/confirm-fare`, {
+        method: "POST",
+        body: JSON.stringify({
+          amount,
+          currency: "NGN"
+        })
+      });
+
+      showMessage($("adminMessage"), "Supplier-confirmed fare saved. The customer can now access Paystack checkout.", "success");
+      await loadAdminBookings();
+
+      const refreshed = adminBookings.find(item =>
+        String(item.id) === String(id)
+      );
+
+      if (refreshed) renderAdminBookingEditor(refreshed);
+    } catch (error) {
+      alert(error.message);
+      button.disabled = false;
+      button.textContent = "Confirm Supplier Fare";
+    }
+  });
+
+  $("bookingStatusForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const status = $("bookingStatus").value;
+    const button = event.submitter;
+    button.disabled = true;
+
+    try {
+      await adminRequest(`/api/admin/bookings/${encodeURIComponent(id)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status })
+      });
+
+      showMessage($("adminMessage"), "Booking status updated.", "success");
+      await loadAdminBookings();
+
+      const refreshed = adminBookings.find(item =>
+        String(item.id) === String(id)
+      );
+
+      if (refreshed) renderAdminBookingEditor(refreshed);
+    } catch (error) {
+      alert(error.message);
+      button.disabled = false;
+    }
+  });
+
+  $("viewReceiptButton").addEventListener("click", async () => {
+    try {
+      const response = await fetch(
+        `/api/admin/bookings/${encodeURIComponent(id)}/payment-receipt`,
+        { headers: adminHeaders() }
+      );
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "No payment receipt is available.");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      alert(error.message);
+    }
+  });
+
+  $("adminReplyForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message = $("adminReply").value.trim();
+    if (!message) return;
+
+    const button = event.submitter;
+    button.disabled = true;
+
+    try {
+      await adminRequest(`/api/admin/bookings/${encodeURIComponent(id)}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ message })
+      });
+
+      $("adminReply").value = "";
+      await loadAdminMessages(id);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  loadAdminMessages(id);
+}
+
+async function loadAdminMessages(id) {
+  const box = $("adminConversation");
+  if (!box) return;
+
+  try {
+    const result = await adminRequest(
+      `/api/admin/bookings/${encodeURIComponent(id)}/messages`
+    );
+
+    const messages = result.messages || [];
+
+    if (!messages.length) {
+      box.innerHTML = `<p class="section-intro">No messages yet.</p>`;
+      return;
+    }
+
+    box.innerHTML = messages.map(item => `
+      <div class="message ${item.sender === "admin" ? "admin" : ""}">
+        <strong>${escapeHTML(item.sender === "admin" ? "SkyNexa Air" : "Customer")}</strong>
+        <div>${escapeHTML(item.message || item.text || "")}</div>
+        <small>${escapeHTML(item.createdAt || item.created_at || "")}</small>
+      </div>
+    `).join("");
+  } catch (error) {
+    box.textContent = error.message;
+  }
+}
+
+/* Restore an existing administrator session on the /admin page. */
+if (isAdminPage && getAdminKey()) {
+  $("adminKey").value = getAdminKey();
+
+  loadAdminBookings().then(() => {
+    $("adminLogin").classList.add("hidden");
+    $("adminDashboard").classList.remove("hidden");
+  }).catch(() => {
+    sessionStorage.removeItem("skynexaAdminKey");
+  });
+}
+</script>
+</body>
+</html>
