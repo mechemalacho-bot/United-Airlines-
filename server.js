@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -538,7 +539,6 @@ async function verifyAndRecordPaystackPayment(reference) {
 
 /* --------------------------------------------------
    PAYSTACK WEBHOOK
-   Register before express.json().
 -------------------------------------------------- */
 
 app.post(
@@ -588,7 +588,6 @@ app.post(
 
 /* --------------------------------------------------
    JSON MIDDLEWARE
-   Must be before routes that read req.body.
 -------------------------------------------------- */
 
 app.use(express.json({ limit: "8mb" }));
@@ -874,7 +873,7 @@ app.get("/api/bookings/:reference", (req, res) => {
         : null
     }
   });
-}));
+});
 
 /* --------------------------------------------------
    CUSTOMER: INITIALIZE PAYSTACK PAYMENT
