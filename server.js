@@ -397,7 +397,8 @@ function requireAdmin(req, res, next) {
 
   next();
 }
-  function findCustomerBooking(reference, email) {
+
+function findCustomerBooking(reference, email) {
   const data = readData();
 
   const booking = data.bookings.find(item =>
@@ -795,7 +796,7 @@ app.post("/api/bookings/:reference/payment-request", (req, res) => {
   const { data, booking } = findCustomerBooking(req.params.reference, email);
 
   if (!booking) {
-    return res.status(404).json({    
+    return res.status(404).json({
       success: false,
       error: "Booking reference or email was not found."
     });
@@ -1595,14 +1596,6 @@ app.patch("/api/admin/bookings/:id/status", requireAdmin, (req, res) => {
   const allowed = [
     "pending", "under_review", "approved", "rejected", "cancelled"
   ];
-// --------------------------------------------------
-// ADMIN: UPDATE BOOKING STATUS
-// --------------------------------------------------
-
-app.patch("/api/admin/bookings/:id/status", requireAdmin, (req, res) => {
-  const allowed = [
-    "pending", "under_review", "approved", "rejected", "cancelled"
-  ];
 
   const status = String(req.body.status || "");
 
@@ -1840,7 +1833,7 @@ app.post("/api/payments/initialize", async (req, res) => {
     const reference = clean(req.body.reference, 40).toUpperCase();
     const email = clean(req.body.email, 180).toLowerCase();
 
-    if (!reference || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!reference || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({
         success: false,
         error: "Enter your booking reference and booking email address."
