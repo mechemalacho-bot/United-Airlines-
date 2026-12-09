@@ -796,3 +796,403 @@ app.post("/api/bookings/:reference/payment-request", (req, res) => {
 
   if (!booking) {
     return res.status(404).json({    
+      success: false,
+      error: "Booking reference or email was not found."
+    });
+  }
+
+  if (booking.paymentStatus === "paid") {
+    return res.status(409).json({
+      success: false,
+      error: "This booking is already marked as paid."
+    });
+  }
+
+  if (booking.paymentStatus === "rejected") {
+    return res.status(409).json({
+      success: false,
+      error: "This payment request was rejected. Contact SkyNexa Air."
+    });
+  }
+
+  booking.paymentStatus = booking.paymentDetails
+    ? "details_sent"
+    : "details_requested";
+
+  booking.paymentRequestedAt = new Date().toISOString();
+
+  writeData(data);
+
+  res.json({
+    success: true,
+    message: booking.paymentDetails
+      ? "Payment details are available."
+      : "Your request has been sent. Please wait for SkyNexa Air to provide payment instructions.",
+    paymentStatus: booking.paymentStatus,
+    paymentDetails: booking.paymentDetails
+  });
+});
+
+// --------------------------------------------------
+// CUSTOMER: CHECK BOOKING
+// --------------------------------------------------
+
+app.get("/api/bookings/:reference", (req, res) => {
+  const email = clean(req.query.email, 180).toLowerCase();
+
+  if (!email) {
+    return res.status(400).json({
+      success: false,
+      error: "Email address is required."
+    });
+  }
+
+  const { booking } = findCustomerBooking(req.params.reference, email);
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      error: "Booking reference or email was not found."
+    });
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+
+  res.json({
+    success: true,
+
+    booking: {
+      reference: booking.reference,
+      customer: booking.customer,
+      flight: booking.flight,
+      itinerary: booking.itinerary || null,
+      passengers: booking.passengers,
+      passengerDetails: booking.passengerDetails || [],
+      cabin: booking.cabin || booking.itinerary?.cabin || "economy",
+      pricePerPassenger: booking.pricePerPassenger || null,
+      totalAmount: booking.totalAmount,
+      currency: booking.currency,
+      fareType: booking.fareType,
+      status: booking.status,
+      paymentStatus: booking.paymentStatus,
+      paymentDetails: booking.paymentDetails,
+
+      messages: Array.isArray(booking.messages)
+        ? booking.messages
+        : [],
+
+      paymentProof: booking.paymentProof
+        ? {
+            submittedAt: booking.paymentProof.submittedAt,
+            transferReference: booking.paymentProof.transferReference,
+            payerName: booking.paymentProof.payerName,
+
+            receipt: booking.paymentProof.receipt
+              ? {
+                  submittedAt: booking.paymentProof.receipt.submittedAt,
+                  mimeType: booking.paymentProof.receipt.mimeType,
+                  size: booking.paymentProof.receipt.size
+                }
+              : null
+          }
+        : null
+    }
+  });
+});
+
+// --------------------------------------------------
+// CUSTOMER: VIEW BOOKING CONVERSATION
+// --------------------------------------------------
+
+app.get("/api/bookings/:reference/messages", (req, res) => {
+  const email = clean(req.query.email, 180).toLowerCase();
+
+  if (!email) {
+    return res.status(400).json({
+      success: false,
+      error: "Email address is required."
+    });
+  }
+
+  const { booking } = findCustomerBooking(req.params.reference, email);
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      error: "Booking reference or email was not found."
+    });
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+
+  res.json({
+    success: true,
+    messages: Array.isArray(booking.messages)
+      ? booking.messages
+      : []
+  });
+});
+
+// --------------------------------------------------
+// CUSTOMER: SEND FOLLOW-UP MESSAGE
+// --------------------------------------------------
+
+app.post("/api/bookings/:reference/messages", (req, res) => {
+  const email = clean(req.body.email, 180).toLowerCase();
+  const message = clean(req.body.message, 2000);
+
+  if (!email || message.length < 2) {
+    return res.status(400).json({
+      success: false,
+      error: "Enter your email address and a message."
+    });
+  }
+
+  const { data, booking } = findCustomerBooking(
+    req.params.reference,
+    email
+  );
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      error: "Booking reference or email was not found."
+    });
+  }
+
+  if (!Array.isArray(booking.messages)) {
+    booking.messages = [];
+  }
+
+  const newMessage = {
+    id: crypto.randomUUID(),
+    sender: "customer",
+    message,
+    createdAt: new Date().toISOString(),
+    read: false
+  };
+
+  booking.messages.push(newMessage);
+  writeData(data);
+
+  res.status(201).json({
+    success: true,
+    message: "Your message has been sent to SkyNexa Air.",
+    item: newMessage
+  });
+});
+
+// --------------------------------------------------
+// ADMIN: REPLY TO CUSTOMER MESSAGE
+// --------------------------------------------------
+
+app.post(
+  "/api/admin/bookings/:id/messages",
+  requireAdmin,
+  async (req, res) => {
+    const message = clean(req.body.message, 2000);
+
+    if (message.length < 2) {
+      return res.status(400).json({
+        success: false,
+        error: "Enter a message before sending."
+      });
+    }
+
+    const data = readData();
+    const booking = data.bookings.find(
+      item => item.id === req.params.id
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking request not found."
+      });
+    }
+
+    if (!Array.isArray(booking.messages)) {
+      booking.messages = [];
+    }
+
+    const reply = {
+      id: crypto.randomUUID(),
+      sender: "admin",
+      message,
+      createdAt: new Date().toISOString(),
+      read: false
+    };
+
+    booking.messages.push(reply);
+
+    // Save the reply before attempting email delivery.
+    writeData(data);
+
+    let emailSent = false;
+    let emailError = null;
+
+    try {
+      await sendSkyNexaEmail({
+        to: booking.customer.email,
+        subject: `SkyNexa Air — New response for ${booking.reference}`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172033">
+            <div style="background:#071b35;padding:24px;color:white">
+              <h1>SkyNexa Air</h1>
+              <p>Booking support response</p>
+            </div>
+            <div style="padding:24px">
+              <h2>A new message is available</h2>
+              <p>Your booking reference:
+                <strong>${escapeEmailHtml(booking.reference)}</strong>
+              </p>
+              <div style="background:#f2f5f9;padding:18px;border-radius:10px;white-space:pre-wrap">
+                ${escapeEmailHtml(message)}
+              </div>
+              <p>Visit the SkyNexa Air website and check your booking to view your conversation.</p>
+            </div>
+          </div>
+        `
+      });
+
+      emailSent = true;
+    } catch (error) {
+      console.error("Customer reply email failed:", error);
+      emailError = clean(error.message, 300);
+    }
+
+    res.status(201).json({
+      success: true,
+      message: emailSent
+        ? "Your reply has been saved and the email was accepted by Resend."
+        : "Your reply has been saved, but the email could not be sent.",
+      emailSent,
+      emailError
+    });
+  }
+);
+
+// --------------------------------------------------
+// CUSTOMER: SUBMIT TRANSFER REFERENCE AND RECEIPT PHOTO
+// --------------------------------------------------
+
+app.post("/api/bookings/:reference/payment-proof", (req, res) => {
+  try {
+    const email = clean(req.body.email, 180).toLowerCase();
+    const payerName = clean(req.body.payerName, 120);
+    const transferReference = clean(req.body.transferReference, 150);
+    const receiptDataUrl = req.body.receiptDataUrl;
+
+    if (!email || !payerName || !transferReference || !receiptDataUrl) {
+      return res.status(400).json({
+        success: false,
+        error: "Email, payer name, transfer reference and receipt photo are required."
+      });
+    }
+
+    const { data, booking } = findCustomerBooking(req.params.reference, email);
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        error: "Booking reference or email was not found."
+      });
+    }
+
+    if (!booking.paymentDetails) {
+      return res.status(409).json({
+        success: false,
+        error: "Payment details have not yet been sent."
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(409).json({
+        success: false,
+        error: "This payment is already confirmed."
+      });
+    }
+
+    const receipt = saveReceipt(receiptDataUrl, booking.id);
+
+    if (booking.paymentProof?.receipt) {
+      deleteReceiptFile(booking.paymentProof.receipt);
+    }
+
+    booking.paymentProof = {
+      payerName,
+      transferReference,
+      submittedAt: new Date().toISOString(),
+      receipt
+    };
+
+    booking.paymentStatus = "proof_submitted";
+
+    writeData(data);
+
+    res.json({
+      success: true,
+      message: "Your transfer reference and receipt photo have been received. Payment is awaiting manual verification."
+    });
+  } catch (error) {
+    console.error("Payment receipt upload error:", error);
+
+    res.status(400).json({
+      success: false,
+      error: error.message || "Unable to upload payment receipt."
+    });
+  }
+});
+
+// --------------------------------------------------
+// ADMIN: FLIGHT LISTING MANAGEMENT
+// --------------------------------------------------
+
+app.get("/api/admin/flights", requireAdmin, (req, res) => {
+  res.json({
+    success: true,
+    flights: readData().flights
+  });
+});
+
+app.post("/api/admin/flights", requireAdmin, (req, res) => {
+  const {
+    airline,
+    flightNumber,
+    origin,
+    destination,
+    departureDate,
+    departureTime,
+    arrivalTime,
+    price,
+    currency = "USD",
+    status = "published"
+  } = req.body;
+
+  if (
+    !airline || !flightNumber || !origin || !destination ||
+    !departureDate || price === undefined
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: "Complete all required flight details."
+    });
+  }
+
+  const amount = Number(price);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({
+      error: "Enter a valid flight price."
+    });
+  }
+
+  if (!["published", "draft", "cancelled"].includes(status)) {
+    return res.status(400).json({
+      error: "Invalid flight status."
+    });
+  }
+
+  const data = readData();
+
+  const flight = {
